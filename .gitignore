@@ -1,0 +1,126 @@
+# ==========================================
+# MosaicShield - Git Ignore Configuration
+# ==========================================
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+!.env.template
+secrets/
+credentials/
+credentials.json
+secrets.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Node.js and JavaScript
+node_modules/
+.npm/
+.pnpm-store/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.tsbuildinfo
+
+# Frontend build outputs
+dist/
+build/
+.next/
+out/
+.vite/
+.cache/
+.turbo/
+.vercel/
+.netlify/
+
+# Browser extension build outputs
+extension/dist/
+extension/build/
+*.crx
+
+# AI and machine learning artifacts
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.h5
+*.tflite
+models/downloaded/
+model_cache/
+checkpoints/
+*.traineddata
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Private user information
+uploads/
+user_data/
+private_data/
+private_images/
+location_history/
+privacy_history/
+processed_images/
+exports/
+temp/
+tmp/
+
+# Logs and testing outputs
+*.log
+logs/
+coverage/
+.coverage
+htmlcov/
+test-results/
+playwright-report/
+.nyc_output/
+
+# IDE and editor settings
+.vscode/
+.idea/
+*.swp
+*.swo
+*.suo
+*.user
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# Temporary and backup files
+*.tmp
+*.bak
+*.old
+*.orig
+*~
+
+# Keep directory placeholders
+!.gitkeep
