@@ -1,4 +1,4 @@
-# 🛡️ MosaicShield
+# MosaicShield
 
 ### Share your life, not your privacy.
 
@@ -10,7 +10,7 @@
 
 ---
 
-## 🌍 Overview
+## Overview
 
 MosaicShield is a proposed intelligent privacy assistant
 designed to help users identify, understand and prevent
@@ -22,7 +22,7 @@ of Wispr Flow, MosaicShield aims to provide proactive
 privacy protection without disrupting everyday
 digital activities.
 
-## 🎯 Problem Statement
+## Problem Statement
 
 People frequently share photographs, videos, screenshots
 and captions without realizing that their content may
@@ -36,14 +36,14 @@ MosaicShield addresses this problem through context-aware
 AI analysis, cumulative privacy intelligence and
 user-approved protective editing.
 
-## 💡 Proposed Solution
+## Proposed Solution
 
 MosaicShield is designed to analyze user-selected content
 before publication, explain potential privacy consequences,
 recommend safer sharing decisions and prepare
 privacy-protected versions of the original content.
 
-## 🚀 Planned Features
+## Planned Features
 
 - AI-powered image and text analysis
 - Sensitive information detection
@@ -61,7 +61,7 @@ privacy-protected versions of the original content.
 - Metadata detection and removal
 - Privacy-first processing architecture
 
-## 🧠 Core Modules
+## Core Modules
 
 | Module | Function |
 |--------|----------|
@@ -75,7 +75,7 @@ privacy-protected versions of the original content.
 | MosaicGraph | Cross-content privacy connections |
 | MosaicLocal | Local privacy processing |
 
-## ⚙️ Proposed Technology Stack
+## Proposed Technology Stack
 
 ### Frontend
 - React
@@ -102,7 +102,7 @@ privacy-protected versions of the original content.
 - Chrome Extension API
 - Manifest V3
 
-## 🏗️ Repository Structure
+## Repository Structure
 
     MosaicShield/
     ├── ai-engine/
@@ -114,7 +114,7 @@ privacy-protected versions of the original content.
     ├── AI_DISCLOSURE.md
     └── README.md
 
-## 👥 Development Team
+## Development Team
 
 | Member | Role |
 |--------|------|
@@ -125,7 +125,7 @@ privacy-protected versions of the original content.
 All members contribute to development, integration,
 testing, documentation and final presentation.
 
-## 🔒 Privacy Principles
+## Privacy Principles
 
 - User consent comes first.
 - No unauthorized surveillance.
@@ -136,7 +136,7 @@ testing, documentation and final presentation.
 - User approval before modifying content.
 - Original content remains unchanged.
 
-## 🏆 Hackathon
+## Hackathon
 
 **Event:** Cosmo Hacks 2026
 
@@ -144,7 +144,7 @@ testing, documentation and final presentation.
 
 **Project:** MosaicShield
 
-## 📊 Development Status
+## Development Status
 
 - [x] Project ideation
 - [x] Team formation
@@ -159,7 +159,7 @@ testing, documentation and final presentation.
 - [ ] Final deployment
 - [ ] Hackathon submission
 
-## ⚠️ Current Limitations
+## Current Limitations
 
 MosaicShield is currently under development.
 Cross-application functionality depends on browser
@@ -168,7 +168,7 @@ and platform permissions.
 Privacy recommendations cannot guarantee complete
 anonymity or eliminate every possible privacy risk.
 
-## 🤖 AI Disclosure
+## AI Disclosure
 
 AI-assisted development is documented in
 [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
