@@ -184,3 +184,69 @@ generation, test development and documentation.
 ## License
 
 MIT License. See the repository root LICENSE file.
+
+## Development Update - December 22, 2026
+
+### QR Code and Barcode Intelligence
+
+The MosaicVision engine now supports:
+
+- Browser-local QR code detection using jsQR.
+- Barcode detection using ZXing.
+- QR code region localization.
+- Data Matrix and PDF417 region localization.
+- Normalized bounding boxes.
+- Hidden decoded barcode and QR code content.
+- Manual review recommendations.
+- Integration with the image analysis pipeline.
+- Browser-based technical verification.
+- Improved student ID detection patterns.
+
+### Latest Testing Results
+
+- Functional tests: 98 passed.
+- Test files: 14 passed.
+- Failed tests: 0.
+- Synthetic Data Matrix pixel coverage: 100%.
+- Synthetic PDF417 pixel coverage: 100%.
+
+### Browser Testing
+
+A temporary technical interface is available in browser-demo/.
+
+Start the development server:
+
+```bash
+npm run dev
+```
+
+Open:
+
+http://127.0.0.1:5173/browser-demo/
+
+This interface is intended for AI engine development
+and testing. It is not the final MosaicShield frontend.
+
+### Additional Dependencies
+
+- jsQR: QR code detection.
+- ZXing: Barcode detection.
+- QRCode: Synthetic QR code test generation.
+- bwip-js: Synthetic barcode test generation.
+- Vite: Browser development and testing.
+
+### Current Limitations
+
+- Linear barcodes require manual region selection.
+- Barcode detection currently returns one decoded barcode.
+- QR detection currently returns one decoded QR code.
+- Synthetic coverage results do not guarantee real-world accuracy.
+- ZXing may produce diagnostic messages during decoding.
+- Exact OCR character recognition is not guaranteed.
+- Face detection and visual object detection are pending.
+- Smart Erase has not yet been implemented.
+
+All protection operations must preserve the original
+image and require appropriate user approval.
+
+

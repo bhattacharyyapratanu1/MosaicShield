@@ -22,6 +22,14 @@ import {
   mapSensitiveRegions
 } from "./regionMapper";
 
+import {
+  detectQRCode
+} from "./qrDetector";
+
+import {
+  detectBarcode
+} from "./barcodeDetector";
+
 import type {
   PrivacyFinding
 } from "./types";
@@ -31,6 +39,7 @@ export interface ImageAnalysisInput {
   image: OCRImage;
   dimensions: ImageDimensions;
   caption?: string;
+  pixels?: Uint8ClampedArray;
 }
 
 export interface ImageAnalysisOutput {
@@ -163,7 +172,61 @@ export async function analyzeImage(
 
   }
 
-  // Stage 4: Final analysis status
+  // Stage 4: Local QR code detection
+
+  if (input.pixels !== undefined) {
+
+    try {
+
+      findings.push(
+        ...detectQRCode(
+          input.pixels,
+          input.dimensions.width,
+          input.dimensions.height,
+          input.content_id
+        )
+      );
+
+      successfulStages++;
+
+    } catch {
+
+      warnings.push(
+        "QR code analysis could not be completed."
+      );
+
+    }
+
+  }
+
+  // Stage 5: Local barcode detection
+
+  if (input.pixels !== undefined) {
+
+    try {
+
+      findings.push(
+        ...detectBarcode(
+          input.pixels,
+          input.dimensions.width,
+          input.dimensions.height,
+          input.content_id
+        )
+      );
+
+      successfulStages++;
+
+    } catch {
+
+      warnings.push(
+        "Barcode analysis could not be completed."
+      );
+
+    }
+
+  }
+
+  // Stage 6: Final analysis status
 
   const status =
     successfulStages === 0
