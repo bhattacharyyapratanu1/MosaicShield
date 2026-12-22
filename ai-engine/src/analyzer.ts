@@ -1,4 +1,8 @@
-﻿// MosaicShield - MosaicVision
+import type {
+  FaceDetectorConfig
+} from "./faceDetector";
+
+// MosaicShield - MosaicVision
 // Unified local image privacy analysis
 
 import {
@@ -40,6 +44,10 @@ export interface ImageAnalysisInput {
   dimensions: ImageDimensions;
   caption?: string;
   pixels?: Uint8ClampedArray;
+  faceDetection?: {
+    canvas: HTMLCanvasElement;
+    config: FaceDetectorConfig;
+  };
 }
 
 export interface ImageAnalysisOutput {
@@ -226,7 +234,48 @@ export async function analyzeImage(
 
   }
 
-  // Stage 6: Final analysis status
+  // Stage 6: Local multi-scale face detection
+
+  if (input.faceDetection !== undefined) {
+
+    try {
+
+      const { canvas, config } = input.faceDetection;
+
+      if (
+        canvas.width !== input.dimensions.width ||
+        canvas.height !== input.dimensions.height
+      ) {
+        throw new Error(
+          "Face detection canvas dimensions do not match."
+        );
+      }
+
+      const { detectFacesMultiScale } = await import(
+        "./multiScaleFaceDetector"
+      );
+
+      const faceFindings = await detectFacesMultiScale(
+        canvas,
+        input.content_id,
+        config
+      );
+
+      findings.push(...faceFindings);
+
+      successfulStages++;
+
+    } catch {
+
+      warnings.push(
+        "Face privacy analysis could not be completed."
+      );
+
+    }
+
+  }
+
+  // Stage 7: Final analysis status
 
   const status =
     successfulStages === 0

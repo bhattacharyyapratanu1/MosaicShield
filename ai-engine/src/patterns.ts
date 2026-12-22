@@ -1,4 +1,4 @@
-﻿import type { SensitiveCategory } from "./types";
+import type { SensitiveCategory } from "./types";
 
 // MosaicShield - MosaicVision
 // Sensitive information detection patterns
@@ -31,7 +31,7 @@ export const SENSITIVE_PATTERNS: SensitivePattern[] = [
   },
   {
     category: "student_id",
-    pattern: /\b(?:student[ \t]*id\b|roll[ \t]*(?:number\b|no\b\.?)|registration[ \t]*(?:number\b|no\b\.?))[ \t]*[:#-]?[ \t]*(?=[A-Z0-9/-]*\d)[A-Z0-9][A-Z0-9/-]{3,}\b/gi,
+    pattern: /\b(?:student[ \t]*id\b|roll[ \t]*(?:number\b|no\b\.?)|registration[ \t]*(?:number\b|no\b\.?))[ \t]*(?:is\b[ \t]+)?[:#-]?[ \t]*(?=[A-Z0-9/-]*\d)[A-Z0-9][A-Z0-9/-]{3,}\b/gi,
     confidence: 0.80,
     explanation: "A student identifier may reveal academic identity."
   },

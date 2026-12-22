@@ -42,3 +42,55 @@ describe("Student ID false positive prevention", () => {
     expect(studentFindings(text)).toHaveLength(1);
   });
 });
+
+describe("Student ID natural language detection", () => {
+
+  it("detects student IDs in natural sentences", () => {
+    expect(studentFindings(
+      "My student ID is DEMO2026."
+    )).toHaveLength(1);
+  });
+
+  it("detects natural language roll numbers", () => {
+    expect(studentFindings(
+      "My roll number is 20260123."
+    )).toHaveLength(1);
+  });
+
+  it("detects natural language registration numbers", () => {
+    expect(studentFindings(
+      "My registration number is REG2026."
+    )).toHaveLength(1);
+  });
+
+  it("supports uppercase natural language", () => {
+    expect(studentFindings(
+      "STUDENT ID IS DEMO2026"
+    )).toHaveLength(1);
+  });
+
+  it("ignores ordinary descriptions", () => {
+    expect(studentFindings(
+      "My student ID is required."
+    )).toHaveLength(0);
+  });
+
+  it("ignores identity card headings", () => {
+    expect(studentFindings(
+      "STUDENT IDENTITY CARD 2026"
+    )).toHaveLength(0);
+  });
+
+  it("prevents matching across separate lines", () => {
+    expect(studentFindings(
+      "Student ID is\nDEMO2026"
+    )).toHaveLength(0);
+  });
+
+  it("detects an ID inside a social media caption", () => {
+    expect(studentFindings(
+      "Contact me at demo@example.com. My student ID is DEMO2026."
+    )).toHaveLength(1);
+  });
+
+});
