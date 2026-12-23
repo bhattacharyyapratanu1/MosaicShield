@@ -1,0 +1,56 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MosaicVision - Face Detection Test</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      max-width: 1000px;
+      margin: 40px auto;
+      padding: 20px;
+    }
+    canvas {
+      max-width: 100%;
+      height: auto;
+      border: 1px solid #475569;
+      border-radius: 8px;
+    }
+    button {
+      padding: 12px 20px;
+      background: #0891b2;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    pre {
+      white-space: pre-wrap;
+      background: #1e293b;
+      padding: 16px;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <h1>MosaicVision - AI Face Detection</h1>
+  <p>Local AI model testing interface</p>
+
+  <input id="imageInput" type="file"
+    accept="image/jpeg,image/png,image/webp">
+
+  <button id="scanButton">Detect Faces</button>
+
+  <p id="status">Select a test photograph.</p>
+
+  <canvas id="preview"></canvas>
+
+  <h2>Detection Results</h2>
+  <pre id="results">No analysis yet.</pre>
+
+  <script type="module" src="./face-test.ts"></script>
+</body>
+</html>

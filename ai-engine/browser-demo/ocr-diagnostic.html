@@ -1,0 +1,57 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>MosaicVision OCR Diagnostics</title>
+</head>
+<body>
+  <h1>MosaicVision OCR Diagnostics</h1>
+
+  <input type="file" id="image" accept="image/*">
+  <button id="scan">Extract Text</button>
+
+  <pre id="results" style="white-space: pre-wrap;"></pre>
+
+  <script type="module">
+    import { extractImageText } from "../src/ocr.ts";
+
+    const input = document.querySelector("#image");
+    const button = document.querySelector("#scan");
+    const results = document.querySelector("#results");
+
+    button.onclick = async () => {
+      const file = input.files[0];
+
+      if (!file) {
+        results.textContent = "Select an image first.";
+        return;
+      }
+
+      button.disabled = true;
+      results.textContent = "Running OCR...";
+
+      let bitmap;
+
+      try {
+        bitmap = await createImageBitmap(file);
+
+        const result = await extractImageText(file, {
+          width: bitmap.width,
+          height: bitmap.height
+        });
+
+        results.textContent =
+          "Confidence: " +
+          Math.round(result.confidence * 100) +
+          "%\n\n" +
+          result.text;
+      } catch (error) {
+        results.textContent = String(error);
+      } finally {
+        bitmap?.close();
+        button.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>

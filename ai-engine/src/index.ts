@@ -1,4 +1,4 @@
-﻿// MosaicShield - MosaicVision
+// MosaicShield - MosaicVision
 // Public AI engine entry point
 
 export {
@@ -50,3 +50,32 @@ export type {
   PrivacyGraphEdge,
   AnalysisResult
 } from "./types";
+
+// Local AI face detection
+
+export {
+  initializeFaceDetector,
+  detectFaces,
+  disposeFaceDetector
+} from "./faceDetector";
+
+export type {
+  FaceDetectorConfig
+} from "./faceDetector";
+
+export {
+  detectFacesMultiScale,
+  calculateIoU,
+  calculateContainment,
+  removeDuplicateFaces
+} from "./multiScaleFaceDetector";
+
+// Sensitive surroundings detection
+
+export {
+  detectSensitiveSurroundings
+} from "./surroundingsDetector";
+
+export {
+  mapSurroundingsRegions
+} from "./regionMapper";

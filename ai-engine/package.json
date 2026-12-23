@@ -5,7 +5,9 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "dev": "vite --host 127.0.0.1"
+    "dev": "vite --host 127.0.0.1",
+    "repair:dependencies": "node scripts/repair-dependencies.mjs",
+    "postinstall": "node scripts/repair-dependencies.mjs"
   },
   "keywords": [],
   "author": "",
@@ -22,9 +24,15 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@gutenye/ocr-browser": "1.4.9",
+    "@gutenye/ocr-common": "1.4.9",
+    "@gutenye/ocr-models": "1.4.2",
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "@techstark/opencv-js": "4.9.0-release.3",
     "@zxing/library": "^0.23.0",
     "exifr": "^7.1.3",
     "jsqr": "^1.4.0",
+    "onnxruntime-web": "1.31.1",
     "tesseract.js": "^7.0.0"
   },
   "private": true

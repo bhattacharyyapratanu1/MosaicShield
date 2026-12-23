@@ -20,6 +20,11 @@ const results =
 
 const context = preview.getContext("2d")!;
 
+const faceConfig = {
+  wasmPath: "/node_modules/@mediapipe/tasks-vision/wasm",
+  modelPath: "/models/blaze_face_short_range.tflite"
+};
+
 scanButton.addEventListener("click", async () => {
 
   const file = imageInput.files?.[0];
@@ -57,7 +62,9 @@ scanButton.addEventListener("click", async () => {
     ).data;
 
     status.textContent =
-      "Analyzing text, metadata and QR codes locally...";
+      "Analyzing text, faces, metadata, QR codes and barcodes...";
+
+    const start = performance.now();
 
     const analysis = await analyzeImage({
       content_id: crypto.randomUUID(),
@@ -67,8 +74,14 @@ scanButton.addEventListener("click", async () => {
         height: bitmap.height
       },
       pixels,
-      caption: captionInput.value
+      caption: captionInput.value,
+      faceDetection: {
+        canvas: preview,
+        config: faceConfig
+      }
     });
+
+    const elapsed = performance.now() - start;
 
     for (const finding of analysis.findings) {
 
@@ -82,16 +95,43 @@ scanButton.addEventListener("click", async () => {
       const height = box.height * preview.height;
 
       context.strokeStyle =
-        finding.category === "qr_code"
-          ? "#a855f7"
-          : "#ef4444";
+        finding.category === "face"
+          ? "#22c55e"
+          : finding.category === "qr_code"
+            ? "#a855f7"
+            : finding.category === "barcode"
+              ? "#f59e0b"
+              : "#ef4444";
+
+      context.fillStyle = context.strokeStyle;
 
       context.lineWidth =
         Math.max(2, preview.width / 350);
 
       context.strokeRect(x, y, width, height);
 
+      const fontSize =
+        Math.max(12, preview.width / 65);
+
+      context.font = `${fontSize}px Arial`;
+
+      const confidence =
+        Math.round(finding.confidence * 100);
+
+      const label =
+        `${finding.category.replace(/_/g, " ")} ${confidence}%`;
+
+      context.fillText(
+        label,
+        x,
+        Math.max(fontSize, y - 5)
+      );
+
     }
+
+    const faceCount = analysis.findings.filter(
+      finding => finding.category === "face"
+    ).length;
 
     results.textContent = JSON.stringify(
       analysis,
@@ -101,14 +141,23 @@ scanButton.addEventListener("click", async () => {
 
     status.textContent =
       `Analysis ${analysis.status}. ` +
-      `${analysis.findings.length} privacy finding(s).`;
+      `${analysis.findings.length} privacy finding(s). ` +
+      `${faceCount} face(s). ` +
+      `${elapsed.toFixed(0)} ms.`;
 
-  } catch {
+    if (analysis.warnings.length > 0) {
+      status.textContent +=
+        ` ${analysis.warnings.length} warning(s).`;
+    }
+
+  } catch (error) {
 
     status.textContent = "Image analysis failed.";
 
     results.textContent =
       "Unable to process this image. Please try another supported image.";
+
+    console.error(error);
 
   } finally {
 
