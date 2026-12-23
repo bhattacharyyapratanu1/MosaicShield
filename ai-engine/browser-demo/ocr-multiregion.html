@@ -1,0 +1,186 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>MosaicVision Multi-Region OCR</title>
+</head>
+<body>
+
+  <h1>MosaicVision Automatic Multi-Region OCR</h1>
+
+  <input type="file" id="image" accept="image/*">
+  <button id="scan">Scan Image Regions</button>
+
+  <h3 id="status">Ready</h3>
+  <canvas id="preview" style="max-width: 100%;"></canvas>
+  <pre id="results" style="white-space: pre-wrap;"></pre>
+
+  <script type="module">
+
+    import { createWorker, PSM } from "tesseract.js";
+
+    import {
+      detectSensitiveSurroundings
+    } from "../src/surroundingsDetector.ts";
+
+    const input = document.querySelector("#image");
+    const button = document.querySelector("#scan");
+    const status = document.querySelector("#status");
+    const results = document.querySelector("#results");
+    const preview = document.querySelector("#preview");
+
+    button.onclick = async () => {
+
+      const file = input.files[0];
+
+      if (!file) return;
+
+      button.disabled = true;
+      input.disabled = true;
+
+      let worker;
+      let bitmap;
+
+      results.textContent = "";
+
+      try {
+
+        bitmap = await createImageBitmap(file);
+
+        preview.width = bitmap.width;
+        preview.height = bitmap.height;
+
+        const ctx = preview.getContext("2d");
+
+        ctx.drawImage(bitmap, 0, 0);
+
+        const tile = document.createElement("canvas");
+        const tileCtx = tile.getContext("2d");
+
+        status.textContent = "Initializing OCR...";
+
+        worker = await createWorker("eng");
+
+        await worker.setParameters({
+          tessedit_pageseg_mode: PSM.SINGLE_BLOCK
+        });
+
+        const columns = 3;
+        const rows = 4;
+
+        const regionWidth = 0.67;
+        const regionHeight = 0.32;
+
+        let scanned = 0;
+        let detected = 0;
+
+        const start = performance.now();
+        const contentId = crypto.randomUUID();
+
+        for (let row = 0; row < rows; row++) {
+
+          for (let col = 0; col < columns; col++) {
+
+            scanned++;
+
+            status.textContent =
+              `Scanning region ${scanned}/12...`;
+
+            const x = Math.floor(
+              col * (1 - regionWidth) /
+              (columns - 1) * bitmap.width
+            );
+
+            const y = Math.floor(
+              row * (1 - regionHeight) /
+              (rows - 1) * bitmap.height
+            );
+
+            const w = Math.min(
+              bitmap.width - x,
+              Math.floor(bitmap.width * regionWidth)
+            );
+
+            const h = Math.min(
+              bitmap.height - y,
+              Math.floor(bitmap.height * regionHeight)
+            );
+
+            tile.width = 1600;
+            tile.height = Math.max(
+              1, Math.round(h * 1600 / w)
+            );
+
+            tileCtx.filter = "grayscale(1) contrast(1.5)";
+
+            tileCtx.drawImage(
+              bitmap,
+              x, y, w, h,
+              0, 0, tile.width, tile.height
+            );
+
+            tileCtx.filter = "none";
+
+            const result = await worker.recognize(tile);
+
+            const findings = detectSensitiveSurroundings(
+              result.data.text,
+              contentId
+            );
+
+            if (findings.length > 0) {
+
+              detected += findings.length;
+
+              ctx.strokeStyle = "#22c55e";
+              ctx.lineWidth =
+                Math.max(3, bitmap.width / 350);
+
+              ctx.strokeRect(x, y, w, h);
+
+              results.textContent +=
+                `\n===== REGION ${scanned} =====\n` +
+                `Confidence: ${result.data.confidence.toFixed(1)}%\n` +
+                JSON.stringify(findings, null, 2) +
+                "\n";
+
+            }
+
+          }
+
+        }
+
+        const elapsed = performance.now() - start;
+
+        status.textContent =
+          `Finished: ${scanned} regions scanned, ` +
+          `${detected} candidate findings, ` +
+          `${(elapsed / 1000).toFixed(1)} seconds.`;
+
+        if (detected === 0) {
+          results.textContent =
+            "No surroundings findings detected.";
+        }
+
+      } catch (error) {
+
+        status.textContent = "Analysis failed.";
+        results.textContent = String(error);
+
+      } finally {
+
+        bitmap?.close();
+
+        button.disabled = false;
+        input.disabled = false;
+
+        if (worker) await worker.terminate();
+
+      }
+
+    };
+
+  </script>
+
+</body>
+</html>

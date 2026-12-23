@@ -1,4 +1,4 @@
-﻿// MosaicShield - MosaicVision
+// MosaicShield - MosaicVision
 // Public AI engine entry point
 
 export {
@@ -69,3 +69,13 @@ export {
   calculateContainment,
   removeDuplicateFaces
 } from "./multiScaleFaceDetector";
+
+// Sensitive surroundings detection
+
+export {
+  detectSensitiveSurroundings
+} from "./surroundingsDetector";
+
+export {
+  mapSurroundingsRegions
+} from "./regionMapper";

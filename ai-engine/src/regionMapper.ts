@@ -1,11 +1,22 @@
 ﻿// MosaicShield - MosaicVision
-// Sensitive information to image region mapping
+// Shared sensitive information to image region mapping
 
-import { SENSITIVE_PATTERNS } from "./patterns";
+import {
+  SENSITIVE_PATTERNS,
+  type SensitivePattern
+} from "./patterns";
 
 import {
   detectSensitiveInformation
 } from "./detector";
+
+import {
+  SURROUNDINGS_PATTERNS
+} from "./surroundingsPatterns";
+
+import {
+  detectSensitiveSurroundings
+} from "./surroundingsDetector";
 
 import type {
   OCRResult,
@@ -20,11 +31,37 @@ interface WordSpan {
   end: number;
 }
 
+type TextDetector = (
+  text: string,
+  contentId: string
+) => PrivacyFinding[];
+
+function isValidBoundingBox(
+  box: BoundingBox
+): boolean {
+
+  return [
+    box.x,
+    box.y,
+    box.width,
+    box.height
+  ].every(Number.isFinite)
+    && box.x >= 0
+    && box.y >= 0
+    && box.width > 0
+    && box.height > 0
+    && box.x + box.width <= 1.000000001
+    && box.y + box.height <= 1.000000001;
+}
+
 function mergeBoundingBoxes(
   boxes: BoundingBox[]
 ): BoundingBox | null {
 
-  if (boxes.length === 0) {
+  if (
+    boxes.length === 0 ||
+    boxes.some(box => !isValidBoundingBox(box))
+  ) {
     return null;
   }
 
@@ -36,12 +73,18 @@ function mergeBoundingBoxes(
     ...boxes.map(box => box.y)
   );
 
-  const right = Math.max(
-    ...boxes.map(box => box.x + box.width)
+  const right = Math.min(
+    1,
+    Math.max(
+      ...boxes.map(box => box.x + box.width)
+    )
   );
 
-  const bottom = Math.max(
-    ...boxes.map(box => box.y + box.height)
+  const bottom = Math.min(
+    1,
+    Math.max(
+      ...boxes.map(box => box.y + box.height)
+    )
   );
 
   return {
@@ -52,9 +95,11 @@ function mergeBoundingBoxes(
   };
 }
 
-export function mapSensitiveRegions(
+function mapRegions(
   ocr: OCRResult,
-  contentId: string
+  contentId: string,
+  patterns: SensitivePattern[],
+  detector: TextDetector
 ): PrivacyFinding[] {
 
   const spans: WordSpan[] = [];
@@ -85,14 +130,12 @@ export function mapSensitiveRegions(
     });
 
     searchPosition = end;
-
   }
 
   const findings: PrivacyFinding[] = [];
-
   const detected = new Set<string>();
 
-  for (const rule of SENSITIVE_PATTERNS) {
+  for (const rule of patterns) {
 
     const regex = new RegExp(
       rule.pattern.source,
@@ -111,19 +154,20 @@ export function mapSensitiveRegions(
         continue;
       }
 
-      detected.add(key);
-
-      const finding = detectSensitiveInformation(
+      const finding = detector(
         match[0],
-        contentId,
-        "ocr"
+        contentId
       ).find(
-        item => item.category === rule.category
+        item =>
+          item.category === rule.category &&
+          item.explanation === rule.explanation
       );
 
       if (!finding) {
         continue;
       }
+
+      detected.add(key);
 
       const matchedWords = spans.filter(
         span =>
@@ -131,23 +175,33 @@ export function mapSensitiveRegions(
           span.end > start
       );
 
-      const fullyMapped = Array.from(
-        match[0]
-      ).every((character, offset) => {
+      let fullyMapped = true;
+
+      for (
+        let offset = 0;
+        offset < match[0].length;
+        offset++
+      ) {
+
+        const character = match[0].charAt(offset);
 
         if (/\s/.test(character)) {
-          return true;
+          continue;
         }
 
         const position = start + offset;
 
-        return matchedWords.some(
+        const covered = matchedWords.some(
           span =>
             span.start <= position &&
             span.end > position
         );
 
-      });
+        if (!covered) {
+          fullyMapped = false;
+          break;
+        }
+      }
 
       const boundingBox = fullyMapped
         ? mergeBoundingBoxes(
@@ -167,20 +221,54 @@ export function mapSensitiveRegions(
           "review_manually"
         ];
 
+        const validConfidences = matchedWords
+          .map(span => span.word.confidence)
+          .filter(
+            confidence =>
+              Number.isFinite(confidence) &&
+              confidence >= 0 &&
+              confidence <= 1
+          );
+
         finding.confidence = Math.min(
           finding.confidence,
-          ...matchedWords.map(
-            span => span.word.confidence
-          )
+          ...validConfidences
         );
-
       }
 
       findings.push(finding);
-
     }
-
   }
 
   return findings;
+}
+
+// Existing personal information localization.
+
+export function mapSensitiveRegions(
+  ocr: OCRResult,
+  contentId: string
+): PrivacyFinding[] {
+
+  return mapRegions(
+    ocr,
+    contentId,
+    SENSITIVE_PATTERNS,
+    detectSensitiveInformation
+  );
+}
+
+// New sensitive surroundings localization.
+
+export function mapSurroundingsRegions(
+  ocr: OCRResult,
+  contentId: string
+): PrivacyFinding[] {
+
+  return mapRegions(
+    ocr,
+    contentId,
+    SURROUNDINGS_PATTERNS,
+    detectSensitiveSurroundings
+  );
 }

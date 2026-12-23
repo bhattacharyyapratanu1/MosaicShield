@@ -23,8 +23,13 @@ import {
 } from "./detector";
 
 import {
-  mapSensitiveRegions
+  mapSensitiveRegions,
+  mapSurroundingsRegions
 } from "./regionMapper";
+
+import {
+  detectSensitiveSurroundings
+} from "./surroundingsDetector";
 
 import {
   detectQRCode
@@ -81,6 +86,23 @@ export async function analyzeImage(
         input.content_id
       )
     );
+
+    try {
+
+      findings.push(
+        ...mapSurroundingsRegions(
+          ocr,
+          input.content_id
+        )
+      );
+
+    } catch {
+
+      warnings.push(
+        "Image surroundings analysis could not be completed."
+      );
+
+    }
 
     successfulStages++;
 
@@ -167,6 +189,24 @@ export async function analyzeImage(
           "caption"
         )
       );
+
+      try {
+
+        findings.push(
+          ...detectSensitiveSurroundings(
+            input.caption,
+            input.content_id,
+            "caption"
+          )
+        );
+
+      } catch {
+
+        warnings.push(
+          "Caption surroundings analysis could not be completed."
+        );
+
+      }
 
       successfulStages++;
 
