@@ -1,0 +1,741 @@
+﻿import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi
+} from "vitest";
+
+import {
+  analyzeImage
+} from "../src/analyzer";
+
+import {
+  analyzeImageAdvanced
+} from "../src/advancedAnalyzer";
+
+import type {
+  AdvancedImageAnalysisOptions
+} from "../src/advancedAnalyzer";
+
+import type {
+  OCRWorkerClient
+} from "../src/workers/ocrWorkerClient";
+
+import type {
+  OptimizedOCRResult
+} from "../src/optimizedOCR";
+
+import type {
+  PrivacyFinding
+} from "../src/types";
+
+vi.mock("../src/analyzer", () => ({
+  analyzeImage: vi.fn()
+}));
+
+const baseAnalyzer = vi.mocked(analyzeImage);
+
+const scan = vi.fn();
+
+const bitmap = {
+  width: 800,
+  height: 600,
+  close: vi.fn()
+};
+
+const createBitmap = vi.fn();
+
+function createFinding(
+  overrides: Partial<PrivacyFinding> = {}
+): PrivacyFinding {
+
+  return {
+    finding_id: crypto.randomUUID(),
+    content_id: "demo-image",
+    category: "email",
+    display_value: "[Hidden email]",
+    confidence: 0.85,
+    severity: "moderate",
+    source: "ocr",
+    bounding_box: {
+      x: 0.1,
+      y: 0.2,
+      width: 0.4,
+      height: 0.1
+    },
+    explanation: "Sensitive email detected.",
+    recommended_actions: [
+      "mask",
+      "review_manually"
+    ],
+    ...overrides
+  };
+
+}
+
+function createInput():
+  Parameters<typeof analyzeImage>[0] {
+
+  return {
+    content_id: "demo-image",
+    image: new Blob(["synthetic-test-image"]),
+    dimensions: {
+      width: 800,
+      height: 600
+    }
+  };
+
+}
+
+function createOptions(
+  overrides: Partial<AdvancedImageAnalysisOptions> = {}
+): AdvancedImageAnalysisOptions {
+
+  return {
+    client: {
+      scan
+    } as unknown as OCRWorkerClient,
+
+    canvas: {
+      width: 800,
+      height: 600
+    } as HTMLCanvasElement,
+
+    config: {
+      wasmPath: "/wasm/",
+      detectionPath: "/models/detection.onnx",
+      recognitionPath: "/models/recognition.onnx",
+      dictionaryPath: "/models/dictionary.txt"
+    },
+
+    ...overrides
+  };
+
+}
+
+function createNeuralResult(
+  overrides: Partial<OptimizedOCRResult> = {}
+): OptimizedOCRResult {
+
+  return {
+    status: "success",
+    regions: [],
+    attemptedAngles: [0],
+    successfulAngles: [0],
+    failedAngles: [],
+    warnings: [],
+    processingTimeMs: 100,
+    profile: "smart",
+    originalWidth: 800,
+    originalHeight: 600,
+    scanWidth: 800,
+    scanHeight: 600,
+    resized: false,
+    rawRegionCount: 0,
+    duplicatesRemoved: 0,
+    privacyFindings: [],
+    ...overrides
+  };
+
+}
+
+describe("Advanced unified image analyzer", () => {
+
+  beforeEach(() => {
+
+    vi.resetAllMocks();
+
+    createBitmap.mockResolvedValue(bitmap);
+
+    vi.stubGlobal(
+      "createImageBitmap",
+      createBitmap
+    );
+
+    baseAnalyzer.mockResolvedValue({
+      content_id: "demo-image",
+      status: "success",
+      findings: [],
+      warnings: []
+    });
+
+    scan.mockResolvedValue(
+      createNeuralResult()
+    );
+
+  });
+
+  it("completes unified image analysis", async () => {
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions()
+    );
+
+    expect(result.status).toBe("success");
+    expect(baseAnalyzer).toHaveBeenCalledOnce();
+    expect(scan).toHaveBeenCalledOnce();
+
+  });
+
+  it("preserves traditional findings", async () => {
+
+    const finding = createFinding();
+
+    baseAnalyzer.mockResolvedValue({
+      content_id: "demo-image",
+      status: "success",
+      findings: [finding],
+      warnings: []
+    });
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions()
+    );
+
+    expect(result.findings).toEqual([finding]);
+
+  });
+
+  it("includes advanced neural findings", async () => {
+
+    scan.mockResolvedValue(
+      createNeuralResult({
+        privacyFindings: [
+          createFinding({
+            category: "institution"
+          })
+        ]
+      })
+    );
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions()
+    );
+
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]?.category)
+      .toBe("institution");
+
+  });
+
+  it("assigns the actual content identifier", async () => {
+
+    scan.mockResolvedValue(
+      createNeuralResult({
+        privacyFindings: [
+          createFinding({
+            content_id: "neural-ocr-pending"
+          })
+        ]
+      })
+    );
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions()
+    );
+
+    expect(result.findings[0]?.content_id)
+      .toBe("demo-image");
+
+  });
+
+  it("combines overlapping OCR findings", async () => {
+
+    baseAnalyzer.mockResolvedValue({
+      content_id: "demo-image",
+      status: "success",
+      findings: [createFinding()],
+      warnings: []
+    });
+
+    scan.mockResolvedValue(
+      createNeuralResult({
+        privacyFindings: [
+          createFinding({
+            confidence: 0.95
+          })
+        ]
+      })
+    );
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions()
+    );
+
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]?.confidence)
+      .toBe(0.95);
+
+  });
+
+  it("preserves distinct privacy categories", async () => {
+
+    baseAnalyzer.mockResolvedValue({
+      content_id: "demo-image",
+      status: "success",
+      findings: [createFinding()],
+      warnings: []
+    });
+
+    scan.mockResolvedValue(
+      createNeuralResult({
+        privacyFindings: [
+          createFinding({
+            category: "institution"
+          })
+        ]
+      })
+    );
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions()
+    );
+
+    expect(result.findings).toHaveLength(2);
+
+  });
+
+  it("does not expose raw recognized text", async () => {
+
+    scan.mockResolvedValue(
+      createNeuralResult({
+        regions: [{
+          text: "private@example.com",
+          confidence: 0.99,
+          bounding_box: {
+            x: 0.1,
+            y: 0.1,
+            width: 0.4,
+            height: 0.1
+          },
+          angleDegrees: 0
+        }],
+        privacyFindings: [createFinding()]
+      })
+    );
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions()
+    );
+
+    expect(JSON.stringify(result))
+      .not.toContain("private@example.com");
+
+    expect(result).not.toHaveProperty("regions");
+
+  });
+
+  it("uses the smart profile by default", async () => {
+
+    await analyzeImageAdvanced(
+      createInput(),
+      createOptions()
+    );
+
+    expect(scan).toHaveBeenCalledWith(
+      bitmap,
+      expect.any(Object),
+      expect.objectContaining({
+        profile: "smart"
+      })
+    );
+
+  });
+
+  it.each(["quick", "smart", "deep"] as const)(
+    "supports the %s scan profile",
+    async profile => {
+
+      await analyzeImageAdvanced(
+        createInput(),
+        createOptions({ profile })
+      );
+
+      expect(scan).toHaveBeenCalledWith(
+        bitmap,
+        expect.any(Object),
+        expect.objectContaining({ profile })
+      );
+
+    }
+  );
+
+  it("forwards progress callbacks", async () => {
+
+    const onProgress = vi.fn();
+
+    await analyzeImageAdvanced(
+      createInput(),
+      createOptions({ onProgress })
+    );
+
+    expect(scan).toHaveBeenCalledWith(
+      bitmap,
+      expect.any(Object),
+      expect.objectContaining({ onProgress })
+    );
+
+  });
+
+  it("forwards cancellation signals", async () => {
+
+    const controller = new AbortController();
+
+    await analyzeImageAdvanced(
+      createInput(),
+      createOptions({
+        signal: controller.signal
+      })
+    );
+
+    expect(scan).toHaveBeenCalledWith(
+      bitmap,
+      expect.any(Object),
+      expect.objectContaining({
+        signal: controller.signal
+      })
+    );
+
+  });
+
+  it("forwards timeout settings", async () => {
+
+    await analyzeImageAdvanced(
+      createInput(),
+      createOptions({
+        timeoutMs: 60000
+      })
+    );
+
+    expect(scan).toHaveBeenCalledWith(
+      bitmap,
+      expect.any(Object),
+      expect.objectContaining({
+        timeoutMs: 60000
+      })
+    );
+
+  });
+
+  it("preserves findings after neural failure", async () => {
+
+    const finding = createFinding();
+
+    baseAnalyzer.mockResolvedValue({
+      content_id: "demo-image",
+      status: "success",
+      findings: [finding],
+      warnings: []
+    });
+
+    scan.mockRejectedValue(
+      new Error("Worker failed")
+    );
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions()
+    );
+
+    expect(result.status).toBe("partial");
+    expect(result.findings).toEqual([finding]);
+    expect(result.warnings.length)
+      .toBeGreaterThan(0);
+
+  });
+
+  it("handles partial neural results", async () => {
+
+    scan.mockResolvedValue(
+      createNeuralResult({
+        status: "partial",
+        privacyFindings: [createFinding()]
+      })
+    );
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions()
+    );
+
+    expect(result.status).toBe("partial");
+    expect(result.findings).toHaveLength(1);
+
+  });
+
+  it("handles unsuccessful neural scans", async () => {
+
+    scan.mockResolvedValue(
+      createNeuralResult({
+        status: "error"
+      })
+    );
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions()
+    );
+
+    expect(result.status).toBe("partial");
+
+  });
+
+  it("reports missing neural privacy findings", async () => {
+
+    scan.mockResolvedValue(
+      createNeuralResult({
+        privacyFindings: undefined
+      })
+    );
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions()
+    );
+
+    expect(result.status).toBe("partial");
+
+    expect(result.warnings).toContain(
+      "Advanced OCR privacy findings were unavailable."
+    );
+
+  });
+
+  it("preserves warnings from both engines", async () => {
+
+    baseAnalyzer.mockResolvedValue({
+      content_id: "demo-image",
+      status: "partial",
+      findings: [],
+      warnings: ["Traditional OCR warning"]
+    });
+
+    scan.mockResolvedValue(
+      createNeuralResult({
+        warnings: ["Neural OCR warning"]
+      })
+    );
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions()
+    );
+
+    expect(result.warnings).toContain(
+      "Traditional OCR warning"
+    );
+
+    expect(result.warnings).toContain(
+      "Neural OCR warning"
+    );
+
+  });
+
+  it("removes duplicate warning messages", async () => {
+
+    baseAnalyzer.mockResolvedValue({
+      content_id: "demo-image",
+      status: "partial",
+      findings: [],
+      warnings: ["Shared warning"]
+    });
+
+    scan.mockResolvedValue(
+      createNeuralResult({
+        warnings: ["Shared warning"]
+      })
+    );
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions()
+    );
+
+    expect(result.warnings).toEqual([
+      "Shared warning"
+    ]);
+
+  });
+
+  it("rejects cancellation before analysis", async () => {
+
+    const controller = new AbortController();
+
+    controller.abort();
+
+    await expect(
+      analyzeImageAdvanced(
+        createInput(),
+        createOptions({
+          signal: controller.signal
+        })
+      )
+    ).rejects.toMatchObject({
+      name: "AbortError"
+    });
+
+    expect(baseAnalyzer).not.toHaveBeenCalled();
+    expect(scan).not.toHaveBeenCalled();
+
+  });
+
+  it("rejects cancellation after traditional analysis", async () => {
+
+    const controller = new AbortController();
+
+    baseAnalyzer.mockImplementationOnce(async () => {
+
+      controller.abort();
+
+      return {
+        content_id: "demo-image",
+        status: "success",
+        findings: [],
+        warnings: []
+      };
+
+    });
+
+    await expect(
+      analyzeImageAdvanced(
+        createInput(),
+        createOptions({
+          signal: controller.signal
+        })
+      )
+    ).rejects.toMatchObject({
+      name: "AbortError"
+    });
+
+    expect(scan).not.toHaveBeenCalled();
+
+  });
+
+  it("propagates worker cancellation", async () => {
+
+    scan.mockRejectedValue(
+      new DOMException(
+        "OCR cancelled",
+        "AbortError"
+      )
+    );
+
+    await expect(
+      analyzeImageAdvanced(
+        createInput(),
+        createOptions()
+      )
+    ).rejects.toMatchObject({
+      name: "AbortError"
+    });
+
+  });
+
+  it("handles cancelled neural results", async () => {
+
+    scan.mockResolvedValue(
+      createNeuralResult({
+        status: "cancelled"
+      })
+    );
+
+    await expect(
+      analyzeImageAdvanced(
+        createInput(),
+        createOptions()
+      )
+    ).rejects.toMatchObject({
+      name: "AbortError"
+    });
+
+  });
+
+  it("handles mismatched image dimensions", async () => {
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions({
+        canvas: {
+          width: 400,
+          height: 300
+        } as HTMLCanvasElement
+      })
+    );
+
+    expect(result.status).toBe("partial");
+    expect(scan).not.toHaveBeenCalled();
+
+  });
+
+  it("handles bitmap creation failure", async () => {
+
+    createBitmap.mockRejectedValue(
+      new Error("Bitmap unavailable")
+    );
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions()
+    );
+
+    expect(result.status).toBe("partial");
+    expect(scan).not.toHaveBeenCalled();
+
+  });
+
+  it("recovers partial results when traditional analysis fails", async () => {
+
+    baseAnalyzer.mockResolvedValue({
+      content_id: "demo-image",
+      status: "error",
+      findings: [],
+      warnings: ["Traditional analysis failed"]
+    });
+
+    scan.mockResolvedValue(
+      createNeuralResult({
+        privacyFindings: [createFinding()]
+      })
+    );
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions()
+    );
+
+    expect(result.status).toBe("partial");
+    expect(result.findings).toHaveLength(1);
+
+  });
+
+  it("reports error when both engines fail", async () => {
+
+    baseAnalyzer.mockResolvedValue({
+      content_id: "demo-image",
+      status: "error",
+      findings: [],
+      warnings: []
+    });
+
+    scan.mockRejectedValue(
+      new Error("Neural analysis failed")
+    );
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions()
+    );
+
+    expect(result.status).toBe("error");
+
+  });
+
+});

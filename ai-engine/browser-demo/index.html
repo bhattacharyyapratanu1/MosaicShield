@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -123,6 +123,46 @@
         rows="4"
         placeholder="Enter a synthetic test caption..."
       ></textarea>
+
+            <label for="scanProfile">
+        Neural OCR scan profile
+      </label>
+
+      <select id="scanProfile" style="display:block;width:100%;padding:12px;margin:8px 0 16px;background:#0f172a;color:#e2e8f0;border:1px solid #475569;border-radius:8px;">
+
+        <option value="quick">
+          Quick - Single-angle OCR
+        </option>
+
+        <option value="smart" selected>
+          Smart - Three-angle OCR
+        </option>
+
+        <option value="deep">
+          Deep - Six-angle OCR
+        </option>
+
+      </select>
+
+      <progress
+        id="scanProgress"
+        max="1"
+        value="0"
+        style="width:100%;margin:12px 0;"
+      ></progress>
+
+      <p id="progressText" class="muted">
+        Ready for analysis.
+      </p>
+
+      <button
+        id="cancelButton"
+        type="button"
+        disabled
+        style="background:#991b1b;color:white;"
+      >
+        Cancel Analysis
+      </button>
 
       <button id="scanButton">
         Analyze Privacy

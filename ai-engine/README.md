@@ -366,6 +366,160 @@ refer to the same orientation-corrected image.
 This example does not enable the separate advanced
 neural OCR worker.
 
+## Advanced Unified Image Analysis
+
+The advanced analyzer combines traditional image analysis
+with dedicated-worker neural OCR.
+
+Implemented capabilities include:
+
+- Traditional OCR and neural OCR integration
+- Multi-angle neural text recognition
+- Component-aware sensitive text localization
+- Sensitive text character-span matching
+- Polygon-based coordinate restoration
+- Preservation of alternative OCR readings
+- Cross-engine OCR finding deduplication
+- Protective region grouping
+- Scan profiles, progress reporting and cancellation
+- Masked sensitive values
+- Partial-result handling and manual review recommendations
+
+### Component-Aware Localization
+
+Recognized text regions preserve their original spatial
+components where available.
+
+Sensitive text matches retain their character offsets,
+allowing the engine to identify the relevant components
+instead of automatically selecting the entire text region.
+
+Component coordinates are restored after rotated OCR scans.
+
+If component localization is unavailable or invalid,
+the engine falls back to the validated parent region.
+
+If no valid bounding region exists, the finding remains
+available for manual review.
+
+This approach improves localization precision without
+intentionally discarding detected privacy findings.
+
+### Alternative OCR Reading Preservation
+
+Privacy findings are extracted before neural OCR text
+region deduplication.
+
+This allows sensitive information from alternative OCR
+readings to remain available even when similar recognized
+text regions are consolidated.
+
+Traditional and neural OCR findings are subsequently
+combined using category, context and spatial overlap.
+
+Spatial matching remains heuristic and may consolidate
+distinct overlapping findings.
+
+### Protective Region Grouping
+
+The engine separates individual privacy findings from
+regions proposed for protective editing.
+
+Overlapping OCR findings may be grouped into a single
+protective region while preserving their finding IDs.
+
+Protective regions include:
+
+- Region ID
+- Content ID
+- Sensitive information category
+- Normalized bounding box
+- Associated finding IDs
+- Confidence
+- Recommended protective actions
+
+Protective region generation does not modify images.
+
+All protective edits require explicit user approval.
+
+### Advanced Engine Usage
+
+```typescript
+import {
+  analyzeImageAdvanced,
+  OCRWorkerClient,
+  buildProtectiveRegions
+} from "./src/index";
+
+const client = new OCRWorkerClient();
+const controller = new AbortController();
+
+try {
+  const result = await analyzeImageAdvanced(
+    {
+      content_id: crypto.randomUUID(),
+      image: imageFile,
+      dimensions: {
+        width: canvas.width,
+        height: canvas.height
+      },
+      caption: "Optional social media caption",
+      pixels: canvas.getContext("2d")!
+        .getImageData(
+          0,
+          0,
+          canvas.width,
+          canvas.height
+        ).data,
+      faceDetection: {
+        canvas,
+        config: {
+          wasmPath:
+            "/node_modules/@mediapipe/tasks-vision/wasm",
+          modelPath:
+            "/models/blaze_face_short_range.tflite"
+        }
+      }
+    },
+    {
+      client,
+      canvas,
+      config: {
+        wasmPath: "/node_modules/onnxruntime-web/dist/",
+        detectionPath:
+          "/models/ch_PP-OCRv4_det_infer.onnx",
+        recognitionPath:
+          "/models/ch_PP-OCRv4_rec_infer.onnx",
+        dictionaryPath:
+          "/models/ppocr_keys_v1.txt"
+      },
+      profile: "smart",
+      signal: controller.signal,
+      timeoutMs: 180000
+    }
+  );
+
+  const protectiveRegions =
+    buildProtectiveRegions(result.findings);
+
+} finally {
+  client.dispose();
+}
+```
+
+This example assumes a valid orientation-corrected canvas,
+a supported browser environment and locally available
+model assets.
+
+Asset paths are development examples and must be
+configured for the actual deployment environment.
+
+Applications may reuse the worker across scans and
+dispose of it when no longer required.
+
+Cancellation of the traditional analysis stage may not
+be immediate.
+
 ## Project Structure
 
     ai-engine/
@@ -373,6 +527,13 @@ neural OCR worker.
     |   |-- index.ts
     |   |-- types.ts
     |   |-- analyzer.ts
+    |   |-- advancedAnalyzer.ts
+    |   |-- sensitiveMatch.ts
+    |   |-- neuralRegionMapper.ts
+    |   |-- componentGeometry.ts
+    |   |-- componentLocalizer.ts
+    |   |-- findingDeduplicator.ts
+    |   |-- protectiveRegions.ts
     |   |-- detector.ts
     |   |-- patterns.ts
     |   |-- ocr.ts
@@ -419,18 +580,18 @@ npm test
 
 ### Latest Verified Results
 
-Date: December 23, 2026
+Date: December 24, 2026
 
 | Metric | Result |
 | --- | --- |
-| Automated tests | 632 passed |
-| Test files | 41 passed |
+| Automated tests | 830 passed |
+| Test files | 50 passed |
 | Failed tests | 0 |
 | TypeScript errors | 0 |
-| Latest full test execution | 6.81 seconds |
-| Clean dependency installation | Passed |
-| Automatic dependency repair | Passed |
-| npm audit reported vulnerabilities | 0 |
+| Latest full test execution | 4.96 seconds |
+| Clean dependency installation | Passed (Dec 23) |
+| Automatic dependency repair | Passed (Dec 23) |
+| npm audit reported vulnerabilities | 0 (Dec 23) |
 
 Automated tests include both real processing and mocked
 components. Passing tests do not establish universal
@@ -447,6 +608,9 @@ real-world detection accuracy or complete security.
 | Advanced OCR and custom backend | 474 |
 | Polygon geometry and OCR refinement | 568 |
 | Dedicated OCR worker and recovery | 632 |
+| Advanced unified analyzer | 708 |
+| Component-aware localization | 796 |
+| Localization and OCR preservation regression | 830 |
 
 ## Browser Verification
 
@@ -476,6 +640,42 @@ with four retained text regions and no duplicates.
 
 Cold-start main-thread delays remain an optimization
 opportunity.
+
+### Unified Analyzer Browser Verification
+
+Date: December 24, 2026
+
+The unified image analyzer was tested on a public school
+entrance photograph containing institution signage,
+complex surroundings and a visible human face.
+
+| Profile | Processing Time | Findings | Protective Regions |
+| --- | ---: | ---: | ---: |
+| Quick | 28.28 seconds | 2 | 2 |
+| Smart | 54.80 seconds | 4 | 3 |
+
+Both scans returned partial status because image
+resolution was reduced during neural OCR processing.
+
+Observed results:
+
+- One visible face was detected.
+- Institution signage on the lower gate was detected.
+- Overlapping institution findings were grouped.
+- Masked findings and normalized coordinates were returned.
+- Curved entrance signage was not successfully localized.
+- Complete Hindi and Bengali text recognition was not achieved.
+
+An additional Smart Scan took approximately 128.46 seconds.
+
+These are individual observations rather than controlled
+performance benchmarks.
+
+Multiple findings may represent alternative readings of
+the same sensitive information.
+
+Large-image processing speed, curved text recognition
+and multilingual coverage remain improvement priorities.
 
 ### Polygon Localization Experiment
 
@@ -559,6 +759,13 @@ network access.
 - Production model packaging remains unverified.
 - Fully offline operation remains unverified.
 - Third-party model redistribution licensing requires review.
+- Large-image unified analysis may take considerable time.
+- Curved and distant signage may remain undetected.
+- Component localization cannot isolate text within an
+  indivisible OCR component.
+- Spatial finding deduplication may merge distinct
+  overlapping information.
+- Protective region grouping remains heuristic.
 - The unified analyzer does not yet implement the complete
   shared integration contract.
 - No findings does not guarantee that content is safe.
@@ -567,11 +774,11 @@ network access.
 
 ### Immediate Priorities
 
-- Integrate advanced neural OCR into the unified analyzer.
-- Convert neural OCR regions into masked privacy findings.
-- Preserve useful alternate OCR readings during analysis.
-- Combine traditional and neural OCR where appropriate.
-- Validate unified browser analysis and frontend integration.
+- Improve unified analysis performance and detection coverage.
+- Improve curved and multilingual text recognition.
+- Expand real-world privacy detection verification.
+- Implement the complete shared analysis response contract.
+- Validate integration with the production frontend.
 
 ### MosaicGraph
 

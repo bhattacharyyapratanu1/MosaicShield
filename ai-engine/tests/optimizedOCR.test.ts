@@ -576,3 +576,319 @@ describe("MosaicVision Optimized OCR Pipeline", () => {
   });
 
 });
+
+describe("OCR Privacy Preservation", () => {
+
+  it("preserves sensitive findings from discarded alternative readings", async () => {
+
+    scan.mockResolvedValue(scanResult({
+
+      regions: [
+
+        textRegion(
+          "DEMONSTRATION SCH00L",
+          0.98,
+          0
+        ),
+
+        textRegion(
+          "DEMONSTRATION SCHOOL",
+          0.92,
+          30
+        )
+
+      ]
+
+    }));
+
+    const result = await extractOptimizedText(
+      sourceCanvas(),
+      config
+    );
+
+    expect(result.privacyFindings?.some(
+      finding => finding.category === "institution"
+    )).toBe(true);
+
+  });
+
+  it("preserves privacy findings before fuzzy deduplication", async () => {
+
+    scan.mockResolvedValue(scanResult({
+
+      regions: [
+
+        textRegion(
+          "DEMONSTRATION SCHOXL",
+          0.98,
+          0
+        ),
+
+        textRegion(
+          "DEMONSTRATION SCHOOL",
+          0.90,
+          30
+        )
+
+      ]
+
+    }));
+
+    const result = await extractOptimizedText(
+      sourceCanvas(),
+      config
+    );
+
+    expect(result.regions).toHaveLength(1);
+
+    expect(result.regions[0]?.text)
+      .toBe("DEMONSTRATION SCHOXL");
+
+    expect(result.duplicatesRemoved)
+      .toBe(1);
+
+    expect(result.privacyFindings?.some(
+      finding => finding.category === "institution"
+    )).toBe(true);
+
+  });
+
+  it("preserves findings at different physical locations", async () => {
+
+    scan.mockResolvedValue(scanResult({
+
+      regions: [
+
+        textRegion(
+          "demo@example.com",
+          0.95,
+          0,
+          0.1
+        ),
+
+        textRegion(
+          "demo@example.com",
+          0.90,
+          30,
+          0.6
+        )
+
+      ]
+
+    }));
+
+    const result = await extractOptimizedText(
+      sourceCanvas(),
+      config
+    );
+
+    const emails = result.privacyFindings?.filter(
+      finding => finding.category === "email"
+    );
+
+    expect(emails).toHaveLength(2);
+
+    expect(emails?.[0]?.bounding_box?.x)
+      .toBeCloseTo(0.1);
+
+    expect(emails?.[1]?.bounding_box?.x)
+      .toBeCloseTo(0.6);
+
+  });
+
+  it("does not expose raw email values in privacy findings", async () => {
+
+    scan.mockResolvedValue(scanResult({
+
+      regions: [
+        textRegion("demo@example.com")
+      ]
+
+    }));
+
+    const result = await extractOptimizedText(
+      sourceCanvas(),
+      config
+    );
+
+    expect(result.privacyFindings)
+      .toHaveLength(1);
+
+    expect(JSON.stringify(result.privacyFindings))
+      .not.toContain("demo@example.com");
+
+  });
+
+  it("preserves findings from partial OCR scans", async () => {
+
+    scan.mockResolvedValue(scanResult({
+
+      status: "partial",
+
+      regions: [
+        textRegion("demo@example.com")
+      ],
+
+      failedAngles: [30],
+
+      warnings: ["An OCR angle failed."]
+
+    }));
+
+    const result = await extractOptimizedText(
+      sourceCanvas(),
+      config
+    );
+
+    expect(result.status).toBe("partial");
+
+    expect(result.privacyFindings)
+      .toHaveLength(1);
+
+    expect(result.warnings)
+      .toContain("An OCR angle failed.");
+
+  });
+
+  it("does not publish findings from cancelled scans", async () => {
+
+    scan.mockResolvedValue(scanResult({
+
+      status: "cancelled",
+
+      regions: [
+        textRegion("demo@example.com")
+      ]
+
+    }));
+
+    const result = await extractOptimizedText(
+      sourceCanvas(),
+      config
+    );
+
+    expect(result.status).toBe("cancelled");
+
+    expect(result.privacyFindings)
+      .toEqual([]);
+
+  });
+
+  it("does not publish findings from failed scans", async () => {
+
+    scan.mockResolvedValue(scanResult({
+
+      status: "error",
+
+      regions: [
+        textRegion("demo@example.com")
+      ],
+
+      successfulAngles: [],
+
+      failedAngles: [0]
+
+    }));
+
+    const result = await extractOptimizedText(
+      sourceCanvas(),
+      config
+    );
+
+    expect(result.status).toBe("error");
+
+    expect(result.privacyFindings)
+      .toEqual([]);
+
+  });
+
+  it("returns no privacy findings for harmless text", async () => {
+
+    scan.mockResolvedValue(scanResult({
+
+      regions: [
+        textRegion("HELLO WORLD")
+      ]
+
+    }));
+
+    const result = await extractOptimizedText(
+      sourceCanvas(),
+      config
+    );
+
+    expect(result.privacyFindings)
+      .toEqual([]);
+
+  });
+
+  it("preserves findings requiring manual review", async () => {
+
+    const region = textRegion(
+      "demo@example.com"
+    );
+
+    region.bounding_box.width = -1;
+
+    scan.mockResolvedValue(scanResult({
+
+      regions: [region]
+
+    }));
+
+    const result = await extractOptimizedText(
+      sourceCanvas(),
+      config
+    );
+
+    expect(result.privacyFindings)
+      .toHaveLength(1);
+
+    expect(result.privacyFindings?.[0]?.bounding_box)
+      .toBeNull();
+
+    expect(result.privacyFindings?.[0]?.recommended_actions)
+      .toEqual(["review_manually"]);
+
+  });
+
+  it("retains privacy findings from duplicate OCR readings", async () => {
+
+    scan.mockResolvedValue(scanResult({
+
+      regions: [
+
+        textRegion(
+          "DEMO SCHOOL",
+          0.95,
+          0
+        ),
+
+        textRegion(
+          "DEMO SCHOOL",
+          0.90,
+          30
+        )
+
+      ]
+
+    }));
+
+    const result = await extractOptimizedText(
+      sourceCanvas(),
+      config
+    );
+
+    expect(result.regions)
+      .toHaveLength(1);
+
+    expect(result.privacyFindings)
+      .toHaveLength(2);
+
+    expect(result.privacyFindings?.every(
+      finding => finding.category === "institution"
+    )).toBe(true);
+
+  });
+
+});

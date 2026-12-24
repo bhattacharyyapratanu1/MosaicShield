@@ -14,7 +14,20 @@ export interface NeuralTextRegion {
   box: number[][];
 }
 
+export interface SpatialTextComponent {
+
+  text: string;
+
+  confidence: number;
+
+  bounding_box: BoundingBox;
+
+  polygons?: TextPolygon[];
+
+}
+
 export interface SpatialTextRegion {
+  components?: SpatialTextComponent[];
   text: string;
   confidence: number;
   bounding_box: BoundingBox;
@@ -92,7 +105,26 @@ export function reconstructSpatialText(
       height
     );
 
+    const component: SpatialTextComponent = {
+
+      text: region.text.trim(),
+
+      confidence: region.mean,
+
+      bounding_box: {
+        x: left / width,
+        y: top / height,
+        width: (right - left) / width,
+        height: (bottom - top) / height
+      },
+
+      ...(polygon ? { polygons: [polygon] } : {})
+
+    };
+
     normalized.push({
+
+      components: [component],
       text: region.text.trim(),
       confidence: region.mean,
       ...(polygon ? { polygons: [polygon] } : {}),
@@ -194,6 +226,22 @@ export function reconstructSpatialText(
     );
 
     target.text += " " + region.text;
+
+    if (target.components && region.components) {
+
+      target.components = [
+
+        ...target.components,
+
+        ...region.components
+
+      ];
+
+    } else {
+
+      delete target.components;
+
+    }
 
     if (target.polygons && region.polygons) {
 
