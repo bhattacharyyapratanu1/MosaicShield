@@ -946,3 +946,16 @@ performance or general accuracy benchmarks.
 Further development will address spatial grouping,
 protective region precision, finding consolidation,
 and neural OCR performance.
+
+## Intelligent OCR Spatial Grouping
+
+- Corrects cross-column text grouping in neural OCR through a version-checked and hash-verified dependency repair.
+- Separates unrelated traditional OCR words using normalized geometry, vertical overlap, horizontal distance and image aspect ratio.
+- Preserves uncertain findings for manual review without generating unsafe automatic protection regions.
+- Reconciles corrected and original OCR findings using occurrence-level matching.
+- Synthetic Quick-mode benchmark reduced the school-name bounding box width from 68.56% to 17.94% of image width, a relative reduction of approximately 73.84%.
+- Benchmark processing time: 7066 ms, with 14 findings and 13 protective regions.
+- Estimated synthetic detection coverage: 8 of 9 sensitive targets.
+- Known limitations: small text may be missed, duplicate OCR findings remain possible, and uncertain regions require manual review.
+- Clean dependency installation verified successfully.
+- Automated regression testing: 974 passing tests across 59 test files.

@@ -1,4 +1,4 @@
-﻿// MosaicShield - MosaicVision
+// MosaicShield - MosaicVision
 // Shared sensitive information to image region mapping
 
 import {
@@ -25,8 +25,26 @@ import type {
   PrivacyFinding
 } from "./types";
 
+import {
+  separateSpatialText
+} from "./traditionalSpatialCorrection";
+
+import {
+  canGroupTraditionalWords
+} from "./traditionalSpatialText";
+
+import type {
+  SpatialGroupingOptions
+} from "./traditionalSpatialText";
+
 interface WordSpan {
   word: OCRWord;
+  start: number;
+  end: number;
+}
+
+interface MappedOccurrence {
+  finding: PrivacyFinding;
   start: number;
   end: number;
 }
@@ -99,8 +117,10 @@ function mapRegions(
   ocr: OCRResult,
   contentId: string,
   patterns: SensitivePattern[],
-  detector: TextDetector
-): PrivacyFinding[] {
+  detector: TextDetector,
+  options: SpatialGroupingOptions = {},
+  manualOnly = false
+): MappedOccurrence[] {
 
   const spans: WordSpan[] = [];
 
@@ -132,7 +152,7 @@ function mapRegions(
     searchPosition = end;
   }
 
-  const findings: PrivacyFinding[] = [];
+  const findings: MappedOccurrence[] = [];
   const detected = new Set<string>();
 
   for (const rule of patterns) {
@@ -203,7 +223,18 @@ function mapRegions(
         }
       }
 
-      const boundingBox = fullyMapped
+      const spatiallyConnected = matchedWords.every(
+        (span, index) =>
+          index === 0 ||
+          canGroupTraditionalWords(
+            matchedWords[index - 1]!.word,
+            span.word,
+            options
+          )
+      );
+
+      const boundingBox =
+        !manualOnly && fullyMapped && spatiallyConnected
         ? mergeBoundingBoxes(
             matchedWords.map(
               span => span.word.bounding_box
@@ -236,8 +267,82 @@ function mapRegions(
         );
       }
 
-      findings.push(finding);
+      findings.push({
+        finding,
+        start,
+        end
+      });
     }
+  }
+
+  return findings;
+}
+
+function mapSpatialRegions(
+  ocr: OCRResult,
+  contentId: string,
+  patterns: SensitivePattern[],
+  detector: TextDetector,
+  options: SpatialGroupingOptions = {}
+): PrivacyFinding[] {
+
+  const corrected = separateSpatialText(
+    ocr,
+    options
+  );
+
+  const mapped = mapRegions(
+    corrected,
+    contentId,
+    patterns,
+    detector,
+    options
+  );
+
+  if (corrected.text === ocr.text) {
+    return mapped.map(item => item.finding);
+  }
+
+  const original = mapRegions(
+    ocr,
+    contentId,
+    patterns,
+    detector,
+    options,
+    true
+  );
+
+  const keyOf = (item: MappedOccurrence) =>
+    JSON.stringify([
+      item.finding.category,
+      item.finding.explanation,
+      item.start,
+      item.end
+    ]);
+
+  const knownOccurrences = new Set(
+    mapped.map(keyOf)
+  );
+
+  const findings = mapped.map(
+    item => item.finding
+  );
+
+  for (const item of original) {
+
+    const key = keyOf(item);
+
+    if (knownOccurrences.has(key)) {
+      continue;
+    }
+
+    knownOccurrences.add(key);
+
+    findings.push({
+      ...item.finding,
+      bounding_box: null,
+      recommended_actions: ["review_manually"]
+    });
   }
 
   return findings;
@@ -247,14 +352,16 @@ function mapRegions(
 
 export function mapSensitiveRegions(
   ocr: OCRResult,
-  contentId: string
+  contentId: string,
+  options: SpatialGroupingOptions = {}
 ): PrivacyFinding[] {
 
-  return mapRegions(
+  return mapSpatialRegions(
     ocr,
     contentId,
     SENSITIVE_PATTERNS,
-    detectSensitiveInformation
+    detectSensitiveInformation,
+    options
   );
 }
 
@@ -262,13 +369,15 @@ export function mapSensitiveRegions(
 
 export function mapSurroundingsRegions(
   ocr: OCRResult,
-  contentId: string
+  contentId: string,
+  options: SpatialGroupingOptions = {}
 ): PrivacyFinding[] {
 
-  return mapRegions(
+  return mapSpatialRegions(
     ocr,
     contentId,
     SURROUNDINGS_PATTERNS,
-    detectSensitiveSurroundings
+    detectSensitiveSurroundings,
+    options
   );
 }
