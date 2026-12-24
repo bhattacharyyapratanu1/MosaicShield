@@ -1,3 +1,4 @@
+﻿import type { SensitiveMatch } from "./sensitiveMatch";
 
 // MosaicShield - MosaicVision
 // Sensitive information detection engine
@@ -77,12 +78,12 @@ function getRecommendedActions(
 }
 
 // Detect sensitive information in extracted text.
-export function detectSensitiveInformation(
+export function detectSensitiveMatches(
   text: string,
   contentId: string,
   source: FindingSource = "ocr"
-): PrivacyFinding[] {
-  const findings: PrivacyFinding[] = [];
+): SensitiveMatch[] {
+  const findings: SensitiveMatch[] = [];
   const detected = new Set<string>();
 
   if (!text.trim()) {
@@ -108,6 +109,9 @@ export function detectSensitiveInformation(
       detected.add(uniqueKey);
 
       findings.push({
+        start: match.index,
+        end: match.index + value.length,
+        finding: {
         finding_id: crypto.randomUUID(),
         content_id: contentId,
         category: rule.category,
@@ -122,9 +126,24 @@ export function detectSensitiveInformation(
         explanation: rule.explanation,
         recommended_actions:
           getRecommendedActions(source)
+        }
       });
     }
   }
 
   return findings;
+}
+
+export function detectSensitiveInformation(
+  text: string,
+  contentId: string,
+  source: FindingSource = "ocr"
+): PrivacyFinding[] {
+
+  return detectSensitiveMatches(
+    text,
+    contentId,
+    source
+  ).map(match => match.finding);
+
 }

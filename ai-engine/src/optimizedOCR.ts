@@ -1,4 +1,4 @@
-import type { OCRCanvas } from "./canvasEnvironment";
+﻿import type { OCRCanvas } from "./canvasEnvironment";
 
 import {
   getScanProfile
@@ -25,6 +25,14 @@ import type {
 import {
   removeDuplicateTextRegions
 } from "./textRegionDeduplicator";
+
+import {
+  mapNeuralRegions
+} from "./neuralRegionMapper";
+
+import type {
+  PrivacyFinding
+} from "./types";
 
 import type {
   NeuralOCRConfig
@@ -54,6 +62,8 @@ export interface OptimizedOCRResult
 
   rawRegionCount: number;
   duplicatesRemoved: number;
+
+  privacyFindings?: PrivacyFinding[];
 
 }
 
@@ -92,11 +102,40 @@ export async function extractOptimizedText(
 
     );
 
+    const warnings = [...result.warnings];
+
+    let privacyFindings:
+      PrivacyFinding[] = [];
+
+    let privacyMappingFailed = false;
+
+    if (
+      result.status === "success" ||
+      result.status === "partial"
+    ) {
+
+      try {
+
+        privacyFindings = mapNeuralRegions(
+          result.regions,
+          "neural-ocr-pending"
+        );
+
+      } catch {
+
+        privacyMappingFailed = true;
+
+        warnings.push(
+          "Neural OCR privacy mapping could not be completed."
+        );
+
+      }
+
+    }
+
     const regions = removeDuplicateTextRegions(
       result.regions
     );
-
-    const warnings = [...result.warnings];
 
     if (prepared.dimensions.resized) {
 
@@ -113,8 +152,15 @@ export async function extractOptimizedText(
 
       ...result,
 
+      status: privacyMappingFailed &&
+        result.status === "success"
+          ? "partial"
+          : result.status,
+
       regions,
       warnings,
+
+      privacyFindings,
 
       profile: profile.name,
 

@@ -1,4 +1,5 @@
-﻿import { isPlausibleSurroundingsMatch } from "./surroundingsContext";
+﻿import type { SensitiveMatch } from "./sensitiveMatch";
+import { isPlausibleSurroundingsMatch } from "./surroundingsContext";
 // MosaicShield - MosaicVision
 // Sensitive surroundings detection engine
 
@@ -65,13 +66,13 @@ function getActions(
   return ["review_manually"];
 }
 
-export function detectSensitiveSurroundings(
+export function detectSurroundingsMatches(
   text: string,
   contentId: string,
   source: "ocr" | "caption" = "ocr"
-): PrivacyFinding[] {
+): SensitiveMatch[] {
 
-  const findings: PrivacyFinding[] = [];
+  const findings: SensitiveMatch[] = [];
   const detected = new Set<string>();
 
   if (!text.trim()) {
@@ -106,6 +107,9 @@ export function detectSensitiveSurroundings(
       detected.add(uniqueKey);
 
       findings.push({
+        start: match.index,
+        end: match.index + value.length,
+        finding: {
         finding_id: crypto.randomUUID(),
         content_id: contentId,
         category: rule.category,
@@ -120,9 +124,24 @@ export function detectSensitiveSurroundings(
         bounding_box: null,
         explanation: rule.explanation,
         recommended_actions: getActions(source)
+        }
       });
     }
   }
 
   return findings;
+}
+
+export function detectSensitiveSurroundings(
+  text: string,
+  contentId: string,
+  source: "ocr" | "caption" = "ocr"
+): PrivacyFinding[] {
+
+  return detectSurroundingsMatches(
+    text,
+    contentId,
+    source
+  ).map(match => match.finding);
+
 }

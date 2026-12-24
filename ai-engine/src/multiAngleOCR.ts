@@ -1,3 +1,7 @@
+import {
+  restoreTextComponents
+} from "./componentGeometry";
+
 import type { OCRCanvas } from "./canvasEnvironment";
 
 import {
@@ -257,11 +261,23 @@ export async function extractMultiAngleText(
 
           const {
             polygons: originalPolygons,
+            components: originalComponents,
             ...regionWithoutPolygons
           } = region;
 
+          const restoredComponents = originalComponents
+            ? restoreTextComponents(
+                originalComponents,
+                rotated.geometry
+              )
+            : undefined;
+
           regions.push({
             ...regionWithoutPolygons,
+
+            ...(restoredComponents
+              ? { components: restoredComponents }
+              : {}),
             bounding_box: restored,
             ...(usePolygons
               ? { polygons: restoredPolygons }
