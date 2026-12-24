@@ -1,3 +1,7 @@
+import {
+  AnalysisProfiler
+} from "./analysisProfiler";
+
 import type {
   FaceDetectorConfig
 } from "./faceDetector";
@@ -8,6 +12,14 @@ import type {
 import {
   extractImageText
 } from "./ocr";
+
+import {
+  extractAdaptiveOCR
+} from "./adaptiveOCR";
+
+import type {
+  ScanProfileName
+} from "./scanProfiles";
 
 import type {
   OCRImage,
@@ -48,6 +60,10 @@ export interface ImageAnalysisInput {
   image: OCRImage;
   dimensions: ImageDimensions;
   caption?: string;
+  traditionalOCR?: {
+    canvas: HTMLCanvasElement;
+    profile?: ScanProfileName;
+  };
   pixels?: Uint8ClampedArray;
   faceDetection?: {
     canvas: HTMLCanvasElement;
@@ -63,7 +79,8 @@ export interface ImageAnalysisOutput {
 }
 
 export async function analyzeImage(
-  input: ImageAnalysisInput
+  input: ImageAnalysisInput,
+  profiler: AnalysisProfiler = new AnalysisProfiler()
 ): Promise<ImageAnalysisOutput> {
 
   const findings: PrivacyFinding[] = [];
@@ -75,24 +92,77 @@ export async function analyzeImage(
 
   try {
 
-    const ocr = await extractImageText(
-      input.image,
-      input.dimensions
+    const ocr = await profiler.measureAsync(
+
+      "traditional_ocr",
+
+      async () => {
+
+        if (input.traditionalOCR !== undefined) {
+
+          const { canvas, profile } =
+            input.traditionalOCR;
+
+          if (
+            canvas.width !== input.dimensions.width ||
+            canvas.height !== input.dimensions.height
+          ) {
+
+            throw new Error(
+              "Traditional OCR canvas dimensions do not match."
+            );
+
+          }
+
+          const adaptive = await extractAdaptiveOCR({
+
+            canvas,
+
+            profile,
+
+            profiler
+
+          });
+
+          warnings.push(...adaptive.warnings);
+
+          return adaptive.result;
+
+        }
+
+        return extractImageText(
+
+          input.image,
+
+          input.dimensions,
+
+          profiler
+
+        );
+
+      }
+
     );
 
     findings.push(
-      ...mapSensitiveRegions(
-        ocr,
-        input.content_id
+      ...profiler.measure(
+        "sensitive_text_mapping",
+        () => mapSensitiveRegions(
+          ocr,
+          input.content_id
+        )
       )
     );
 
     try {
 
       findings.push(
-        ...mapSurroundingsRegions(
-          ocr,
-          input.content_id
+        ...profiler.measure(
+          "surroundings_mapping",
+          () => mapSurroundingsRegions(
+            ocr,
+            input.content_id
+          )
         )
       );
 
@@ -123,9 +193,12 @@ export async function analyzeImage(
       input.image instanceof Uint8Array
     ) {
 
-      const metadata = await extractImageMetadata(
-        input.image
-      );
+      const metadata = await profiler.measureAsync(
+          "metadata",
+          () => extractImageMetadata(
+            input.image as Blob | Uint8Array
+          )
+        );
 
       if (metadata.status === "error") {
 
@@ -183,20 +256,26 @@ export async function analyzeImage(
     try {
 
       findings.push(
-        ...detectSensitiveInformation(
-          input.caption,
-          input.content_id,
-          "caption"
+        ...profiler.measure(
+          "caption",
+          () => detectSensitiveInformation(
+            input.caption!,
+            input.content_id,
+            "caption"
+          )
         )
       );
 
       try {
 
         findings.push(
-          ...detectSensitiveSurroundings(
-            input.caption,
-            input.content_id,
-            "caption"
+          ...profiler.measure(
+            "caption",
+            () => detectSensitiveSurroundings(
+              input.caption!,
+              input.content_id,
+              "caption"
+            )
           )
         );
 
@@ -227,11 +306,14 @@ export async function analyzeImage(
     try {
 
       findings.push(
-        ...detectQRCode(
-          input.pixels,
-          input.dimensions.width,
-          input.dimensions.height,
-          input.content_id
+        ...profiler.measure(
+          "qr_detection",
+          () => detectQRCode(
+            input.pixels!,
+            input.dimensions.width,
+            input.dimensions.height,
+            input.content_id
+          )
         )
       );
 
@@ -254,11 +336,14 @@ export async function analyzeImage(
     try {
 
       findings.push(
-        ...detectBarcode(
-          input.pixels,
-          input.dimensions.width,
-          input.dimensions.height,
-          input.content_id
+        ...profiler.measure(
+          "barcode_detection",
+          () => detectBarcode(
+            input.pixels!,
+            input.dimensions.width,
+            input.dimensions.height,
+            input.content_id
+          )
         )
       );
 
@@ -295,10 +380,13 @@ export async function analyzeImage(
         "./multiScaleFaceDetector"
       );
 
-      const faceFindings = await detectFacesMultiScale(
-        canvas,
-        input.content_id,
-        config
+      const faceFindings = await profiler.measureAsync(
+        "face_detection",
+        () => detectFacesMultiScale(
+          canvas,
+          input.content_id,
+          config
+        )
       );
 
       findings.push(...faceFindings);

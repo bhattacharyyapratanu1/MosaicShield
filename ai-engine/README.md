@@ -1,4 +1,4 @@
-﻿# MosaicVision - AI Privacy Analysis Engine
+# MosaicVision - AI Privacy Analysis Engine
 
 Part of the MosaicShield Personal AI Privacy Copilot.
 
@@ -847,3 +847,102 @@ MIT License. See the repository root LICENSE file.
 
 Third-party dependencies and model assets retain their
 respective licenses and usage conditions.
+
+## Adaptive OCR and Performance Profiling
+
+Implemented on 24 December 2026.
+
+### Performance Architecture
+
+MosaicVision now includes stage-level performance profiling
+and adaptive traditional OCR resolution management.
+
+The performance profiler measures:
+
+- Traditional OCR processing
+- OCR worker initialization
+- OCR recognition
+- OCR result normalization
+- OCR worker cleanup
+- Sensitive text mapping
+- Surroundings analysis
+- Metadata extraction
+- Caption analysis
+- QR code detection
+- Barcode detection
+- Face detection
+- Neural OCR processing
+- Finding consolidation
+
+Nested OCR timings are included within the parent traditional
+OCR duration and must not be added to it again.
+
+Performance reports contain timing and execution status
+without storing recognized sensitive text.
+
+### Adaptive Traditional OCR
+
+Traditional OCR now uses bounded image dimensions based on
+the selected scan profile.
+
+| Profile | Maximum dimension | Maximum pixels |
+| --- | ---: | ---: |
+| Quick | 1600 | 2000000 |
+| Smart | 2400 | 4000000 |
+| Deep | 2400 | 3000000 |
+
+The implementation:
+
+- Preserves the original image.
+- Maintains the image aspect ratio.
+- Avoids unnecessary image upscaling.
+- Preserves normalized bounding box coordinates.
+- Releases temporary processing canvases.
+- Retains original image metadata analysis.
+- Reports potential small-text detection limitations.
+
+### Browser Performance Benchmarks
+
+Reference image resolution: 4096 x 2304.
+
+Observed Quick mode results:
+
+| Configuration | Processing time |
+| --- | ---: |
+| Previous implementation | 29303 ms |
+| Adaptive OCR first run | 10660 ms |
+| Adaptive OCR warm run | 9414 ms |
+| Adaptive OCR latest run | 10091 ms |
+
+Best observed processing time reduction: 67.87 percent.
+
+Best observed speedup: approximately 3.11 times.
+
+Smart mode processing time decreased from 37424 ms
+to 26332 ms in the recorded comparison.
+
+These are development measurements from a limited
+number of browser runs, not guaranteed production
+performance or general accuracy benchmarks.
+
+### Verification
+
+- TypeScript compilation passed.
+- 55 automated test files passed.
+- 928 automated tests passed.
+- Original scan profile configuration restored
+  after full-resolution reference benchmarking.
+
+### Known Limitations
+
+- Reduced resolution may miss small or distant text.
+- Neural OCR remains a significant processing bottleneck.
+- Nearby text columns may be incorrectly grouped.
+- Some protective bounding boxes cover unrelated text.
+- Duplicate findings may remain across OCR engines.
+- Exact identifier recognition is not guaranteed.
+- Detection success does not guarantee complete privacy protection.
+
+Further development will address spatial grouping,
+protective region precision, finding consolidation,
+and neural OCR performance.

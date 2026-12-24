@@ -1,4 +1,8 @@
 import {
+  AnalysisProfiler
+} from "../src/analysisProfiler";
+
+import {
   analyzeImageAdvanced,
   buildProtectiveRegions,
   OCRWorkerClient
@@ -185,6 +189,8 @@ scanButton.addEventListener("click", async () => {
 
     const start = performance.now();
 
+    const profiler = new AnalysisProfiler();
+
     const analysis = await analyzeImageAdvanced(
 
       {
@@ -209,6 +215,8 @@ scanButton.addEventListener("click", async () => {
 
       {
         client: workerClient,
+
+        profiler,
 
         config: neuralConfig,
 
@@ -255,6 +263,30 @@ scanButton.addEventListener("click", async () => {
 
     const elapsed =
       performance.now() - start;
+
+    const performanceReport =
+      profiler.getReport();
+
+    const rankedStages =
+      [...performanceReport.stages].sort(
+        (a, b) => b.duration_ms - a.duration_ms
+      );
+
+    const slowestStage =
+      rankedStages[0];
+
+    console.table(
+      rankedStages.map(stage => ({
+        stage: stage.stage,
+        duration_ms: Math.round(
+          stage.duration_ms
+        ),
+        duration_seconds: Number(
+          (stage.duration_ms / 1000).toFixed(3)
+        ),
+        status: stage.status
+      }))
+    );
 
     const protectiveRegions = buildProtectiveRegions(analysis.findings);
 
@@ -325,6 +357,30 @@ scanButton.addEventListener("click", async () => {
         processing_time_ms:
           Math.round(elapsed),
 
+        performance_report: {
+
+          total_duration_ms:
+            Math.round(
+              performanceReport.total_duration_ms
+            ),
+
+          stages:
+            rankedStages.map(stage => ({
+              ...stage,
+              duration_ms:
+                Math.round(stage.duration_ms)
+            })),
+
+          slowest_stage:
+            slowestStage?.stage ?? null,
+
+          slowest_stage_duration_ms:
+            slowestStage
+              ? Math.round(slowestStage.duration_ms)
+              : null
+
+        },
+
         ...analysis,
 
         protective_region_count:
@@ -352,6 +408,14 @@ scanButton.addEventListener("click", async () => {
       `${protectiveRegions.length} protective region(s). ` +
       `${faceCount} face(s). ` +
       `${(elapsed / 1000).toFixed(2)} seconds.`;
+
+    if (slowestStage) {
+
+      status.textContent +=
+        ` Slowest stage: ${slowestStage.stage.replace(/_/g, " ")} ` +
+        `(${(slowestStage.duration_ms / 1000).toFixed(2)}s).`;
+
+    }
 
     if (analysis.warnings.length > 0) {
 

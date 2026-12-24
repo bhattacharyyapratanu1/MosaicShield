@@ -1,4 +1,8 @@
-﻿import {
+import {
+  AnalysisProfiler
+} from "./analysisProfiler";
+
+import {
   analyzeImage
 } from "./analyzer";
 
@@ -20,6 +24,8 @@ import type {
 } from "./types";
 
 export interface AdvancedImageAnalysisOptions {
+
+  profiler?: AnalysisProfiler;
 
   client: OCRWorkerClient;
 
@@ -62,7 +68,28 @@ export async function analyzeImageAdvanced(
 
   checkCancellation(options.signal);
 
-  const baseResult = await analyzeImage(input);
+  const profiler =
+    options.profiler ?? new AnalysisProfiler();
+
+  const baseResult = await analyzeImage(
+
+    {
+
+      ...input,
+
+      traditionalOCR: {
+
+        canvas: options.canvas,
+
+        profile: options.profile ?? "smart"
+
+      }
+
+    },
+
+    profiler
+
+  );
 
   checkCancellation(options.signal);
 
@@ -91,18 +118,24 @@ export async function analyzeImageAdvanced(
       options.canvas
     );
 
-    const neuralResult = await options.client.scan(
+    const neuralResult = await profiler.measureAsync(
 
-      bitmap,
+      "neural_ocr",
 
-      options.config,
+      () => options.client.scan(
 
-      {
-        profile: options.profile ?? "smart",
-        signal: options.signal,
-        timeoutMs: options.timeoutMs,
-        onProgress: options.onProgress
-      }
+        bitmap,
+
+        options.config,
+
+        {
+          profile: options.profile ?? "smart",
+          signal: options.signal,
+          timeoutMs: options.timeoutMs,
+          onProgress: options.onProgress
+        }
+
+      )
 
     );
 
@@ -193,9 +226,15 @@ export async function analyzeImageAdvanced(
 
   checkCancellation(options.signal);
 
-  const findings = combineOCRFindings(
-    baseResult.findings,
-    neuralFindings
+  const findings = profiler.measure(
+
+    "finding_consolidation",
+
+    () => combineOCRFindings(
+      baseResult.findings,
+      neuralFindings
+    )
+
   );
 
   const status =

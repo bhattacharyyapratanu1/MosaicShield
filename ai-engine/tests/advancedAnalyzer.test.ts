@@ -1,4 +1,8 @@
-﻿import {
+import {
+  AnalysisProfiler
+} from "../src/analysisProfiler";
+
+import {
   beforeEach,
   describe,
   expect,
@@ -735,6 +739,344 @@ describe("Advanced unified image analyzer", () => {
     );
 
     expect(result.status).toBe("error");
+
+  });
+
+});
+
+describe("Advanced analyzer performance integration", () => {
+
+  beforeEach(() => {
+
+    vi.resetAllMocks();
+
+    createBitmap.mockResolvedValue(bitmap);
+
+    vi.stubGlobal(
+      "createImageBitmap",
+      createBitmap
+    );
+
+    baseAnalyzer.mockResolvedValue({
+      content_id: "demo-image",
+      status: "success",
+      findings: [],
+      warnings: []
+    });
+
+    scan.mockResolvedValue(
+      createNeuralResult()
+    );
+
+  });
+
+  it("passes the same profiler to the traditional analyzer", async () => {
+
+    const profiler = new AnalysisProfiler();
+
+    const input = createInput();
+
+    await analyzeImageAdvanced(
+      input,
+      createOptions({ profiler })
+    );
+
+    expect(baseAnalyzer)
+      .toHaveBeenCalledWith(
+
+        {
+
+          ...input,
+
+          traditionalOCR: {
+
+            canvas: expect.anything(),
+
+            profile: "smart"
+
+          }
+
+        },
+
+        profiler
+
+      );
+
+    const forwardedInput =
+      vi.mocked(baseAnalyzer).mock.calls[0]?.[0];
+
+    expect(forwardedInput?.traditionalOCR?.canvas)
+      .toMatchObject({
+
+        width: 800,
+
+        height: 600
+
+      });
+
+  });
+
+  it("records neural OCR processing", async () => {
+
+    const profiler = new AnalysisProfiler();
+
+    await analyzeImageAdvanced(
+      createInput(),
+      createOptions({ profiler })
+    );
+
+    expect(
+      profiler.getReport().stages.find(
+        item => item.stage === "neural_ocr"
+      )?.status
+    ).toBe("success");
+
+  });
+
+  it("records finding consolidation", async () => {
+
+    const profiler = new AnalysisProfiler();
+
+    await analyzeImageAdvanced(
+      createInput(),
+      createOptions({ profiler })
+    );
+
+    expect(
+      profiler.getReport().stages.find(
+        item => item.stage === "finding_consolidation"
+      )?.status
+    ).toBe("success");
+
+  });
+
+  it("records neural OCR before finding consolidation", async () => {
+
+    const profiler = new AnalysisProfiler();
+
+    await analyzeImageAdvanced(
+      createInput(),
+      createOptions({ profiler })
+    );
+
+    expect(
+      profiler.getReport().stages.map(
+        item => item.stage
+      )
+    ).toEqual([
+      "neural_ocr",
+      "finding_consolidation"
+    ]);
+
+  });
+
+  it("combines traditional and advanced timings", async () => {
+
+    const profiler = new AnalysisProfiler();
+
+    baseAnalyzer.mockImplementation(
+      async (input, sharedProfiler) => {
+
+        sharedProfiler?.measure(
+          "traditional_ocr",
+          () => true
+        );
+
+        return {
+          content_id: input.content_id,
+          status: "success",
+          findings: [],
+          warnings: []
+        };
+
+      }
+    );
+
+    await analyzeImageAdvanced(
+      createInput(),
+      createOptions({ profiler })
+    );
+
+    expect(
+      profiler.getReport().stages.map(
+        item => item.stage
+      )
+    ).toEqual([
+      "traditional_ocr",
+      "neural_ocr",
+      "finding_consolidation"
+    ]);
+
+  });
+
+  it("records neural OCR failures", async () => {
+
+    const profiler = new AnalysisProfiler();
+
+    scan.mockRejectedValue(
+      new Error("PRIVATE_NEURAL_ERROR")
+    );
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions({ profiler })
+    );
+
+    expect(result.status).toBe("partial");
+
+    expect(
+      profiler.getReport().stages.find(
+        item => item.stage === "neural_ocr"
+      )?.status
+    ).toBe("error");
+
+  });
+
+  it("continues consolidation after neural OCR failure", async () => {
+
+    const profiler = new AnalysisProfiler();
+
+    scan.mockRejectedValue(
+      new Error("Synthetic neural failure")
+    );
+
+    await analyzeImageAdvanced(
+      createInput(),
+      createOptions({ profiler })
+    );
+
+    expect(
+      profiler.getReport().stages.find(
+        item => item.stage === "finding_consolidation"
+      )?.status
+    ).toBe("success");
+
+  });
+
+  it("does not retain private neural error messages", async () => {
+
+    const profiler = new AnalysisProfiler();
+
+    scan.mockRejectedValue(
+      new Error("PRIVATE_NEURAL_ERROR")
+    );
+
+    await analyzeImageAdvanced(
+      createInput(),
+      createOptions({ profiler })
+    );
+
+    expect(
+      JSON.stringify(profiler.getReport())
+    ).not.toContain("PRIVATE_NEURAL_ERROR");
+
+  });
+
+  it("does not profile an analysis cancelled before starting", async () => {
+
+    const profiler = new AnalysisProfiler();
+
+    const controller = new AbortController();
+
+    controller.abort();
+
+    await expect(
+      analyzeImageAdvanced(
+        createInput(),
+        createOptions({
+          profiler,
+          signal: controller.signal
+        })
+      )
+    ).rejects.toMatchObject({
+      name: "AbortError"
+    });
+
+    expect(
+      profiler.getReport().stages
+    ).toHaveLength(0);
+
+    expect(baseAnalyzer)
+      .not.toHaveBeenCalled();
+
+  });
+
+  it("records an aborted neural operation without consolidation", async () => {
+
+    const profiler = new AnalysisProfiler();
+
+    scan.mockRejectedValue(
+      new DOMException(
+        "Synthetic cancellation",
+        "AbortError"
+      )
+    );
+
+    await expect(
+      analyzeImageAdvanced(
+        createInput(),
+        createOptions({ profiler })
+      )
+    ).rejects.toMatchObject({
+      name: "AbortError"
+    });
+
+    expect(
+      profiler.getReport().stages.map(
+        item => ({
+          stage: item.stage,
+          status: item.status
+        })
+      )
+    ).toEqual([
+      {
+        stage: "neural_ocr",
+        status: "error"
+      }
+    ]);
+
+  });
+
+  it("distinguishes returned analysis errors from thrown errors", async () => {
+
+    const profiler = new AnalysisProfiler();
+
+    scan.mockResolvedValue(
+      createNeuralResult({
+        status: "error"
+      })
+    );
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions({ profiler })
+    );
+
+    expect(result.status).toBe("partial");
+
+    expect(
+      profiler.getReport().stages.find(
+        item => item.stage === "neural_ocr"
+      )?.status
+    ).toBe("success");
+
+  });
+
+  it("keeps performance reports separate from privacy results", async () => {
+
+    const profiler = new AnalysisProfiler();
+
+    const result = await analyzeImageAdvanced(
+      createInput(),
+      createOptions({ profiler })
+    );
+
+    expect(Object.keys(result).sort()).toEqual([
+      "content_id",
+      "findings",
+      "status",
+      "warnings"
+    ]);
 
   });
 

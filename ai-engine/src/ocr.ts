@@ -1,7 +1,12 @@
 ﻿// MosaicShield - MosaicVision
 // Local OCR with normalized word-level bounding boxes
+// Instrumented worker lifecycle and recognition
 
 import { createWorker } from "tesseract.js";
+
+import type {
+  AnalysisProfiler
+} from "./analysisProfiler";
 
 import type {
   OCRResult,
@@ -21,9 +26,11 @@ export interface ImageDimensions {
 }
 
 function normalizeConfidence(value: number): number {
+
   return Number.isFinite(value)
     ? Math.max(0, Math.min(1, value / 100))
     : 0;
+
 }
 
 function normalizeBoundingBox(
@@ -73,60 +80,82 @@ function normalizeBoundingBox(
     width: right - x,
     height: bottom - y
   };
+
 }
 
 export async function extractImageText(
   image: OCRImage,
-  dimensions?: ImageDimensions
+  dimensions?: ImageDimensions,
+  profiler?: AnalysisProfiler
 ): Promise<OCRResult> {
 
-  const worker = await createWorker("eng");
+  const initializeWorker = () =>
+    createWorker("eng");
+
+  const worker = profiler
+    ? await profiler.measureAsync(
+        "ocr_worker_initialization",
+        initializeWorker
+      )
+    : await initializeWorker();
 
   try {
 
-    const result = await worker.recognize(
-      image,
-      { rotateAuto: false },
-      {
-        text: true,
-        blocks: true
-      }
-    );
+    const recognize = () =>
+      worker.recognize(
+        image,
+        { rotateAuto: false },
+        {
+          text: true,
+          blocks: true
+        }
+      );
 
-    const words: OCRWord[] = [];
+    const result = profiler
+      ? await profiler.measureAsync(
+          "ocr_recognition",
+          recognize
+        )
+      : await recognize();
 
-    if (dimensions) {
+    const normalizeResult = (): OCRResult => {
 
-      for (const block of result.data.blocks ?? []) {
+      const words: OCRWord[] = [];
 
-        for (const paragraph of block.paragraphs) {
+      if (dimensions) {
 
-          for (const line of paragraph.lines) {
+        for (const block of result.data.blocks ?? []) {
 
-            for (const word of line.words) {
+          for (const paragraph of block.paragraphs) {
 
-              const text = word.text.trim();
+            for (const line of paragraph.lines) {
 
-              if (!text) {
-                continue;
+              for (const word of line.words) {
+
+                const text = word.text.trim();
+
+                if (!text) {
+                  continue;
+                }
+
+                const boundingBox = normalizeBoundingBox(
+                  word.bbox,
+                  dimensions
+                );
+
+                if (!boundingBox) {
+                  continue;
+                }
+
+                words.push({
+                  text,
+                  confidence: normalizeConfidence(
+                    word.confidence
+                  ),
+                  bounding_box: boundingBox
+                });
+
               }
-
-              const boundingBox = normalizeBoundingBox(
-                word.bbox,
-                dimensions
-              );
-
-              if (!boundingBox) {
-                continue;
-              }
-
-              words.push({
-                text,
-                confidence: normalizeConfidence(
-                  word.confidence
-                ),
-                bounding_box: boundingBox
-              });
 
             }
 
@@ -136,17 +165,41 @@ export async function extractImageText(
 
       }
 
-    }
+      return {
+        text: result.data.text.trim(),
+        confidence: normalizeConfidence(
+          result.data.confidence
+        ),
+        words
+      };
 
-    return {
-      text: result.data.text.trim(),
-      confidence: normalizeConfidence(
-        result.data.confidence
-      ),
-      words
     };
 
+    return profiler
+      ? profiler.measure(
+          "ocr_result_normalization",
+          normalizeResult
+        )
+      : normalizeResult();
+
   } finally {
-    await worker.terminate();
+
+    const cleanupWorker = () =>
+      worker.terminate();
+
+    if (profiler) {
+
+      await profiler.measureAsync(
+        "ocr_worker_cleanup",
+        cleanupWorker
+      );
+
+    } else {
+
+      await cleanupWorker();
+
+    }
+
   }
+
 }
