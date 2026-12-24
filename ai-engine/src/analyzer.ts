@@ -149,7 +149,12 @@ export async function analyzeImage(
         "sensitive_text_mapping",
         () => mapSensitiveRegions(
           ocr,
-          input.content_id
+          input.content_id,
+            {
+              aspectRatio:
+                input.dimensions.width /
+                input.dimensions.height
+            }
         )
       )
     );
@@ -161,7 +166,12 @@ export async function analyzeImage(
           "surroundings_mapping",
           () => mapSurroundingsRegions(
             ocr,
-            input.content_id
+            input.content_id,
+            {
+              aspectRatio:
+                input.dimensions.width /
+                input.dimensions.height
+            }
           )
         )
       );
