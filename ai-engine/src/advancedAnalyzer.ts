@@ -7,7 +7,8 @@ import {
 } from "./analyzer";
 
 import {
-  combineOCRFindings
+  combineOCRFindings,
+  consolidateOCRFindings
 } from "./findingDeduplicator";
 
 import type {
@@ -230,9 +231,11 @@ export async function analyzeImageAdvanced(
 
     "finding_consolidation",
 
-    () => combineOCRFindings(
-      baseResult.findings,
-      neuralFindings
+    () => consolidateOCRFindings(
+      combineOCRFindings(
+        baseResult.findings,
+        neuralFindings
+      )
     )
 
   );

@@ -135,3 +135,64 @@ export {
 export type {
   ProtectiveRegion
 } from "./protectiveRegions";
+
+// MosaicVision video privacy intelligence
+
+export {
+  analyzeVideo
+} from "./video/videoAnalyzer";
+
+export type {
+  VideoAnalysisInput,
+  VideoAnalyzerOptions
+} from "./video/videoAnalyzer";
+
+export type {
+  VideoMimeType,
+  VideoAnalysisStatus,
+  VideoMetadata,
+  VideoScanOptions,
+  VideoAnalysisProgress,
+  VideoFrameFinding,
+  VideoFrameResult,
+  VideoCoverage,
+  VideoAnalysisResult
+} from "./video/videoTypes";
+
+export {
+  VIDEO_LIMITS,
+  SUPPORTED_VIDEO_TYPES,
+  DEFAULT_VIDEO_PROFILE,
+  VIDEO_SAMPLE_INTERVALS_MS
+} from "./video/videoConfig";
+
+export {
+  validateVideoFile,
+  validateVideoMetadata,
+  VideoValidationError
+} from "./video/videoValidation";
+
+export type {
+  VideoValidationErrorCode
+} from "./video/videoValidation";
+
+export {
+  createVideoSamplingPlan
+} from "./video/frameSampler";
+
+export type {
+  VideoFrameSample,
+  VideoSamplingPlan
+} from "./video/frameSampler";
+
+export {
+  summarizeTemporalFindings
+} from "./video/temporalFindings";
+
+export type {
+  TemporalPrivacySummary
+} from "./video/temporalFindings";
+
+export {
+  consolidateOCRFindings
+} from "./findingDeduplicator";

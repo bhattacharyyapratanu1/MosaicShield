@@ -248,6 +248,109 @@ describe("Advanced unified image analyzer", () => {
 
   });
 
+  it("consolidates four OCR observations", async () => {
+    const original = createFinding();
+    baseAnalyzer.mockResolvedValue({
+      content_id: "demo-image",
+      status: "success",
+      findings: [original],
+      warnings: []
+    });
+    scan.mockResolvedValue(createNeuralResult({
+      privacyFindings: [createFinding(), createFinding(), createFinding()]
+    }));
+    const result = await analyzeImageAdvanced(createInput(), createOptions());
+    expect(result.status).toBe("success");
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]?.finding_id).toBe(original.finding_id);
+  });
+
+  it("consolidates neural-only duplicate observations", async () => {
+    scan.mockResolvedValue(createNeuralResult({
+      privacyFindings: Array.from({ length: 6 }, () => createFinding())
+    }));
+    const result = await analyzeImageAdvanced(createInput(), createOptions());
+    expect(result.findings).toHaveLength(1);
+  });
+
+  it("consolidates traditional-only duplicate observations", async () => {
+    baseAnalyzer.mockResolvedValue({
+      content_id: "demo-image",
+      status: "success",
+      findings: [createFinding(), createFinding(), createFinding()],
+      warnings: []
+    });
+    const result = await analyzeImageAdvanced(createInput(), createOptions());
+    expect(result.findings).toHaveLength(1);
+  });
+
+  it("preserves separate sensitive regions during consolidation", async () => {
+    scan.mockResolvedValue(createNeuralResult({
+      privacyFindings: [
+        createFinding(),
+        createFinding(),
+        createFinding({ bounding_box: { x: 0.6, y: 0.7, width: 0.2, height: 0.1 } })
+      ]
+    }));
+    const result = await analyzeImageAdvanced(createInput(), createOptions());
+    expect(result.findings).toHaveLength(2);
+  });
+
+  it("preserves non-OCR findings during consolidation", async () => {
+    const face = createFinding({ category: "face", source: "computer_vision" });
+    baseAnalyzer.mockResolvedValue({
+      content_id: "demo-image",
+      status: "success",
+      findings: [face, createFinding()],
+      warnings: []
+    });
+    scan.mockResolvedValue(createNeuralResult({
+      privacyFindings: [createFinding(), createFinding()]
+    }));
+    const result = await analyzeImageAdvanced(createInput(), createOptions());
+    expect(result.findings).toHaveLength(2);
+    expect(result.findings).toContainEqual(face);
+  });
+
+  it("preserves maximum confidence across multiple observations", async () => {
+    scan.mockResolvedValue(createNeuralResult({
+      privacyFindings: [
+        createFinding({ confidence: 0.6 }),
+        createFinding({ confidence: 0.99 }),
+        createFinding({ confidence: 0.8 })
+      ]
+    }));
+    const result = await analyzeImageAdvanced(createInput(), createOptions());
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]?.confidence).toBe(0.99);
+  });
+
+  it("preserves all protection actions across multiple observations", async () => {
+    scan.mockResolvedValue(createNeuralResult({
+      privacyFindings: [
+        createFinding({ recommended_actions: ["mask"] }),
+        createFinding({ recommended_actions: ["blur"] }),
+        createFinding({ recommended_actions: ["review_manually"] })
+      ]
+    }));
+    const result = await analyzeImageAdvanced(createInput(), createOptions());
+    expect(result.findings).toHaveLength(1);
+    expect(result.findings[0]?.recommended_actions).toEqual(["mask", "blur", "review_manually"]);
+  });
+
+  it("preserves unlocalized OCR findings during consolidation", async () => {
+    scan.mockResolvedValue(createNeuralResult({
+      privacyFindings: [
+        createFinding(),
+        createFinding(),
+        createFinding({ bounding_box: null })
+      ]
+    }));
+    const result = await analyzeImageAdvanced(createInput(), createOptions());
+    expect(result.findings).toHaveLength(2);
+    expect(result.findings.some(item => item.bounding_box === null)).toBe(true);
+  });
+
   it("combines overlapping OCR findings", async () => {
 
     baseAnalyzer.mockResolvedValue({

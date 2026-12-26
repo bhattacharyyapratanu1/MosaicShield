@@ -959,3 +959,120 @@ and neural OCR performance.
 - Known limitations: small text may be missed, duplicate OCR findings remain possible, and uncertain regions require manual review.
 - Clean dependency installation verified successfully.
 - Automated regression testing: 974 passing tests across 59 test files.
+
+## MosaicVision Video Privacy Intelligence
+
+MosaicVision supports browser-local privacy analysis of short videos using sampled frames and the existing image intelligence pipeline.
+
+### Supported Video Inputs
+
+| Property | Current limit |
+| --- | --- |
+| Formats | MP4 and WebM |
+| Maximum duration | 30 seconds |
+| Maximum file size | 50 MiB |
+| Maximum sampled frames | 30 |
+| Maximum processing frame dimension | 1280 pixels |
+| Maximum processing frame pixels | 1000000 |
+
+### Video Scan Profiles
+
+| Profile | Target sampling interval |
+| --- | --- |
+| Quick | 3 seconds |
+| Smart | 2 seconds |
+| Deep | 1 second |
+
+Quick is the default video scan profile.
+Actual sampling intervals are adjusted according to video duration and frame limits.
+
+### Implemented Capabilities
+
+- Browser-local video metadata extraction and validation.
+- Bounded video frame extraction.
+- Traditional and neural OCR analysis.
+- Sensitive surroundings detection.
+- Face candidate detection and geometric verification.
+- QR code and barcode detection.
+- Timestamped privacy findings.
+- Normalized protective bounding boxes.
+- Temporal privacy summaries.
+- Progress reporting and cancellation.
+- Preservation of completed findings after cancellation.
+- Recovery and subsequent analysis after cancellation.
+- Masked sensitive values in privacy reports.
+- Generic unexpected-error reporting.
+- Temporary video and canvas resource cleanup.
+- Public video analysis API through src/index.ts.
+
+### Intelligent Finding Consolidation
+
+Overlapping OCR findings are consolidated using category, source, masked display value, spatial overlap and compatible bounding box geometry.
+
+Consolidation preserves the highest observed confidence, combined recommended actions and protective region coverage.
+
+Unlocalized findings and spatially distinct observations remain available for manual review.
+
+On the synthetic Deep-mode video benchmark, total findings decreased from 100 to 31 while retaining all 23 expected sampled text observations.
+
+The remaining eight face candidates were false positives requiring manual review.
+
+### Face Candidate Verification
+
+Face candidates are evaluated using model confidence and facial keypoint geometry.
+
+- Supported candidates recommend blur, mask and manual review.
+- Uncertain candidates are labelled as possible faces.
+- Inconsistent candidates are labelled as unverified.
+- Uncertain and unverified candidates recommend manual review only.
+- No facial identity recognition is performed.
+
+Verification thresholds are provisional heuristics rather than calibrated probabilities.
+
+### Browser Verification
+
+| Verification | Result |
+| --- | --- |
+| WebM Quick extraction | 4 of 4 frames |
+| WebM Smart extraction | 6 of 6 frames |
+| WebM Deep extraction | 12 of 12 frames |
+| WebM Quick analysis | Passed |
+| WebM Smart analysis | Passed |
+| WebM Deep analysis | Passed |
+| MP4 Quick analysis | Passed |
+| Early cancellation | Passed |
+| Cancellation with completed findings | Passed |
+| Recovery after cancellation | Passed |
+
+### Engineering Labs
+
+Run npm run dev from the ai-engine directory.
+
+- /browser-demo/video-ai.html - Video privacy analysis.
+- /browser-demo/video-test.html - Video frame extraction.
+- /browser-demo/generate-video.html - Synthetic video generation.
+- /browser-demo/face-test.html - Face detection and verification.
+
+### Known Limitations
+
+- Sampled frames do not provide complete video coverage.
+- Sensitive information between samples may be missed.
+- Audio and embedded video location metadata are not analyzed.
+- Temporal summaries do not establish continuous exposure or identity.
+- Face false positives and missed detections remain possible.
+- OCR accuracy depends on language, resolution and image quality.
+- Processing time varies significantly across devices and scan profiles.
+- Video redaction, tracking and protected video export are not implemented in this module.
+- Production deployment and broader browser compatibility require further validation.
+- Detection results do not guarantee complete privacy protection.
+
+### Phase 1 AI Engine Verification - 26 December 2026
+
+- TypeScript compilation: passed.
+- Video engineering lab compilation: passed.
+- Automated test files: 70 passed.
+- Automated tests: 1287 passed.
+- Failed automated tests: 0.
+- Recorded regression execution time: 10.39 seconds.
+
+These results describe the current development test suite and limited synthetic browser benchmarks, not universal detection accuracy.

@@ -24,7 +24,8 @@ const context = canvas.getContext("2d")!;
 
 const config = {
   wasmPath: "/node_modules/@mediapipe/tasks-vision/wasm",
-  modelPath: "/models/blaze_face_short_range.tflite"
+  modelPath: "/models/blaze_face_short_range.tflite",
+  diagnostics: false
 };
 
 button.addEventListener("click", async () => {
@@ -78,22 +79,44 @@ button.addEventListener("click", async () => {
       const width = box.width * canvas.width;
       const height = box.height * canvas.height;
 
+      const supported = finding.display_value === "[Face detected]";
+      const inconsistent = finding.display_value === "[Unverified face candidate]";
+
+      const color = supported
+        ? "#22c55e"
+        : inconsistent ? "#94a3b8" : "#f59e0b";
+
+      const label = supported
+        ? "Face"
+        : inconsistent ? "Unverified" : "Possible face";
+
+      context.strokeStyle = color;
+      context.fillStyle = color;
+      context.setLineDash(supported ? [] : [10, 6]);
       context.strokeRect(x, y, width, height);
+      context.setLineDash([]);
 
       const confidence = Math.round(
         finding.confidence * 100
       );
 
       context.fillText(
-        `Face ${index + 1}: ${confidence}%`,
+        `${label} ${index + 1}: ${confidence}%`,
         x,
         Math.max(fontSize, y - 8)
       );
     });
 
+    const supportedCount = findings.filter(
+      finding => finding.display_value === "[Face detected]"
+    ).length;
+
+    const reviewCount = findings.length - supportedCount;
+
     status.textContent =
-      `${findings.length} face(s) detected in ` +
-      `${elapsed.toFixed(0)} ms.`;
+      `${supportedCount} supported face(s), ` +
+      `${reviewCount} candidate(s) requiring review. ` +
+      `Completed in ${elapsed.toFixed(0)} ms.`;
 
     results.textContent = JSON.stringify(
       findings, null, 2

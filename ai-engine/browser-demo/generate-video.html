@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>MosaicShield Synthetic Video Generator</title>
+</head>
+<body style="font-family:system-ui;margin:32px;background:#101827;color:white">
+<h1>MosaicShield Synthetic Video Generator</h1>
+<p>Generate a fictional 12-second privacy benchmark locally.</p>
+<button id="generate">Generate Test Video</button>
+<p id="status">Ready</p>
+<canvas id="canvas" width="1280" height="720" style="width:90%;max-width:960px"></canvas>
+<p><a id="download" hidden style="color:lightblue">Download Synthetic Video</a></p>
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const button = document.getElementById("generate");
+const status = document.getElementById("status");
+const download = document.getElementById("download");
+const scenes = [
+  ["STUDENT IDENTITY CARD", "Student ID: DEMO2026", "student@example.com"],
+  ["DEMO PUBLIC SCHOOL", "House No: 42", "PIN: 700001"],
+  ["VEHICLE REGISTRATION", "WB 12 AB 3456", "driver@example.com"],
+  ["PRIVACY TEST", "No sensitive information", "Synthetic test scene"]
+];
+let previousUrl;
+function draw(seconds) {
+  const index = Math.max(0, Math.min(3, Math.floor(seconds / 3)));
+  const scene = scenes[index];
+  ctx.fillStyle = ["#e2e8f0","#dbeafe","#dcfce7","#fef3c7"][index];
+  ctx.fillRect(0,0,1280,720);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(80,100,1120,500);
+  ctx.fillStyle = "#111827";
+  ctx.textAlign = "center";
+  ctx.font = "bold 52px Arial";
+  ctx.fillText(scene[0],640,220);
+  ctx.font = "46px Arial";
+  ctx.fillText(scene[1],640,340);
+  ctx.fillText(scene[2],640,440);
+  ctx.font = "24px Arial";
+  ctx.fillText("SYNTHETIC TEST DATA",640,550);
+  ctx.fillText("Time: " + seconds.toFixed(2) + " s",640,665);
+  ctx.fillStyle = "#2563eb";
+  ctx.fillRect(80 + seconds * 85,620,45,20);
+}
+draw(0);
+button.addEventListener("click", async () => {
+  button.disabled = true;
+  download.hidden = true;
+  let stream;
+  let recorder;
+  try {
+    const mime = ["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm"].find(type => MediaRecorder.isTypeSupported(type));
+    if (!mime) throw new Error("WebM recording is unavailable.");
+    draw(0);
+    stream = canvas.captureStream(30);
+    recorder = new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000});
+    const chunks = [];
+    recorder.ondataavailable = event => { if(event.data.size) chunks.push(event.data); };
+    const finished = new Promise((resolve,reject) => {
+      recorder.onstop = resolve;
+      recorder.onerror = reject;
+    });
+    recorder.start();
+    const start = performance.now();
+    await new Promise(resolve => {
+      function tick(now) {
+        const seconds = Math.max(0, (now-start)/1000);
+        if(seconds >= 12) { resolve(); return; }
+        draw(seconds);
+        status.textContent = "Recording: " + seconds.toFixed(1) + " / 12 seconds";
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+    recorder.stop();
+    await finished;
+    const blob = new Blob(chunks,{type:"video/webm"});
+    if(previousUrl) URL.revokeObjectURL(previousUrl);
+    previousUrl = URL.createObjectURL(blob);
+    download.href = previousUrl;
+    download.download = "mosaicshield-synthetic-video.webm";
+    download.hidden = false;
+    status.textContent = "Video generated: " + Math.round(blob.size/1024) + " KB";
+  } catch(error) {
+    status.textContent = "Generation failed: " + String(error);
+  } finally {
+    if(recorder && recorder.state !== "inactive") recorder.stop();
+    if(stream) stream.getTracks().forEach(track => track.stop());
+    button.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
