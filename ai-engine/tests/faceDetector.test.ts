@@ -1,4 +1,4 @@
-﻿import {
+import {
   describe,
   it,
   expect,
@@ -51,7 +51,15 @@ function makeDetection(
       width,
       height
     },
-    categories: [{ score }]
+    categories: [{ score }],
+    keypoints: [
+      { x: (x + width * 0.30) / 1000, y: (y + height * 0.30) / 800 },
+      { x: (x + width * 0.70) / 1000, y: (y + height * 0.30) / 800 },
+      { x: (x + width * 0.50) / 1000, y: (y + height * 0.50) / 800 },
+      { x: (x + width * 0.50) / 1000, y: (y + height * 0.70) / 800 },
+      { x: (x + width * 0.08) / 1000, y: (y + height * 0.48) / 800 },
+      { x: (x + width * 0.92) / 1000, y: (y + height * 0.48) / 800 }
+    ]
   };
 }
 
@@ -145,6 +153,79 @@ describe("MosaicVision Face Detection", () => {
 
     expect(findings[0]?.recommended_actions)
       .toEqual(["blur", "mask", "review_manually"]);
+  });
+
+  it("classifies supported facial geometry", async () => {
+    const findings = await detectFaces(image, "supported", config);
+    expect(findings[0]?.display_value).toBe("[Face detected]");
+    expect(findings[0]?.recommended_actions).toEqual(["blur", "mask", "review_manually"]);
+  });
+
+  it("classifies low-confidence candidates as possible faces", async () => {
+    mocks.detect.mockReturnValue({
+      detections: [makeDetection(100, 80, 200, 160, 0.45)]
+    });
+    const findings = await detectFaces(image, "uncertain", config);
+    expect(findings[0]?.display_value).toBe("[Possible face]");
+    expect(findings[0]?.recommended_actions).toEqual(["review_manually"]);
+  });
+
+  it("supports the confidence boundary with plausible geometry", async () => {
+    mocks.detect.mockReturnValue({
+      detections: [makeDetection(100, 80, 200, 160, 0.60)]
+    });
+    const findings = await detectFaces(image, "boundary", config);
+    expect(findings[0]?.display_value).toBe("[Face detected]");
+  });
+
+  it("retains candidates with missing keypoints", async () => {
+    mocks.detect.mockReturnValue({
+      detections: [{ ...makeDetection(), keypoints: undefined }]
+    });
+    const findings = await detectFaces(image, "missing", config);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.display_value).toBe("[Possible face]");
+    expect(findings[0]?.recommended_actions).toEqual(["review_manually"]);
+  });
+
+  it("retains candidates with incomplete keypoints", async () => {
+    const detection = makeDetection();
+    mocks.detect.mockReturnValue({
+      detections: [{ ...detection, keypoints: detection.keypoints.slice(0, 3) }]
+    });
+    const findings = await detectFaces(image, "incomplete", config);
+    expect(findings[0]?.display_value).toBe("[Possible face]");
+  });
+
+  it("classifies inconsistent facial geometry", async () => {
+    const detection = makeDetection();
+    mocks.detect.mockReturnValue({
+      detections: [{
+        ...detection,
+        keypoints: detection.keypoints.map(() => ({ x: 0.2, y: 0.2 }))
+      }]
+    });
+    const findings = await detectFaces(image, "inconsistent", config);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.display_value).toBe("[Unverified face candidate]");
+    expect(findings[0]?.recommended_actions).toEqual(["review_manually"]);
+  });
+
+  it("preserves the face category for uncertain candidates", async () => {
+    mocks.detect.mockReturnValue({
+      detections: [makeDetection(100, 80, 200, 160, 0.45)]
+    });
+    const findings = await detectFaces(image, "category", config);
+    expect(findings[0]?.category).toBe("face");
+    expect(findings[0]?.confidence).toBe(0.45);
+    expect(findings[0]?.severity).toBe("moderate");
+  });
+
+  it("does not expose raw facial keypoints in findings", async () => {
+    const findings = await detectFaces(image, "privacy", config);
+    expect(findings[0]).not.toHaveProperty("keypoints");
+    expect(findings[0]).not.toHaveProperty("identity");
+    expect(findings[0]).not.toHaveProperty("landmarks");
   });
 
   it("returns no findings when no faces exist", async () => {

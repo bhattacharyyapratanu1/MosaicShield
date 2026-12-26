@@ -1,0 +1,83 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MosaicVision - Video AI Lab</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #0b1120; color: #e2e8f0; font-family: Arial, sans-serif; }
+    main { max-width: 1100px; margin: auto; padding: 32px 20px; }
+    h1 { color: #60a5fa; margin-bottom: 8px; }
+    h2 { font-size: 19px; }
+    .muted { color: #94a3b8; font-size: 14px; line-height: 1.6; }
+    .panel { background: #111827; border: 1px solid #334155; border-radius: 14px; padding: 22px; margin: 20px 0; }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+    input, select, button { font: inherit; padding: 11px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #f8fafc; }
+    button { cursor: pointer; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    #analyze { background: #2563eb; border-color: #2563eb; }
+    #cancel { background: #991b1b; }
+    video { display: block; width: 100%; max-height: 420px; background: #020617; border-radius: 10px; margin-top: 20px; }
+    progress { width: 100%; height: 15px; accent-color: #3b82f6; }
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .metric { background: #1e293b; padding: 18px; border-radius: 10px; }
+    .metric strong { display: block; font-size: 26px; margin-top: 10px; color: #93c5fd; }
+    .observation { border-bottom: 1px solid #334155; padding: 14px 0; }
+    .observation button { margin: 8px 6px 0 0; font-size: 13px; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 600px; overflow: auto; background: #020617; padding: 18px; border-radius: 10px; font-size: 12px; }
+    #warnings { color: #fbbf24; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>MosaicVision</h1>
+    <p class="muted">Video Privacy Intelligence - Engineering Lab</p>
+    <section class="panel">
+      <h2>Video input</h2>
+      <p class="muted">MP4 or WebM. Maximum 30 seconds and 50 MiB. Use synthetic test footage.</p>
+      <div class="controls">
+        <input id="video-file" type="file" accept="video/mp4,video/webm">
+        <select id="profile" aria-label="Analysis profile">
+          <option value="quick">Quick - 3s sampling target</option>
+          <option value="smart">Smart - 2s sampling target</option>
+          <option value="deep">Deep - 1s sampling target</option>
+        </select>
+      </div>
+      <video id="preview" controls playsinline preload="metadata"></video>
+      <p class="muted">Original video preview. No redaction has been applied.</p>
+      <div class="controls">
+        <button id="analyze">Analyze video</button>
+        <button id="cancel" disabled>Cancel</button>
+      </div>
+      <p id="status" role="status">Ready for analysis.</p>
+      <progress id="progress" max="100" value="0"></progress>
+      <p id="progress-text" class="muted">Waiting for video selection.</p>
+    </section>
+    <section class="panel">
+      <h2>Analysis overview</h2>
+      <div class="metrics">
+        <div class="metric">Analyzed frames<strong id="frame-count">-</strong></div>
+        <div class="metric">Privacy findings<strong id="finding-count">-</strong></div>
+        <div class="metric">Sensitive categories<strong id="category-count">-</strong></div>
+        <div class="metric">Processing time<strong id="elapsed">-</strong></div>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>Temporal privacy observations</h2>
+      <p class="muted">Select an observed timestamp to inspect the original video. Observations do not establish continuous exposure or identity.</p>
+      <div id="timeline">No analysis results yet.</div>
+    </section>
+    <section class="panel">
+      <h2>Coverage and warnings</h2>
+      <ul id="warnings"></ul>
+    </section>
+    <section class="panel">
+      <h2>Complete JSON report</h2>
+      <button id="copy-report" disabled>Copy report</button>
+      <pre id="report">Awaiting analysis...</pre>
+    </section>
+  </main>
+  <script type="module" src="./video-ai.ts"></script>
+</body>
+</html>

@@ -70,6 +70,39 @@ export function calculateFindingIoU(
 
 }
 
+function hasCompatibleGeometry(
+  a: BoundingBox,
+  b: BoundingBox
+): boolean {
+
+  if (!isValidBox(a) || !isValidBox(b)) {
+    return false;
+  }
+
+  const iou = calculateFindingIoU(a, b);
+
+  if (iou >= 0.75) return true;
+  if (iou < 0.60) return false;
+
+  const smallerArea = Math.min(
+    a.width * a.height,
+    b.width * b.height
+  );
+
+  const containment = intersectionArea(a, b) / smallerArea;
+
+  const widthSimilarity =
+    Math.min(a.width, b.width) / Math.max(a.width, b.width);
+
+  const heightSimilarity =
+    Math.min(a.height, b.height) / Math.max(a.height, b.height);
+
+  return containment >= 0.95 &&
+    widthSimilarity >= 0.80 &&
+    heightSimilarity >= 0.60;
+
+}
+
 function mergeBoxes(
   a: BoundingBox,
   b: BoundingBox
@@ -129,6 +162,7 @@ function areOverlappingFindings(
     a.category !== b.category ||
     a.source !== "ocr" ||
     b.source !== "ocr" ||
+    a.display_value !== b.display_value ||
     a.explanation !== b.explanation ||
     a.severity !== b.severity ||
     !isValidBox(a.bounding_box) ||
@@ -137,10 +171,10 @@ function areOverlappingFindings(
     return false;
   }
 
-  return calculateFindingIoU(
+  return hasCompatibleGeometry(
     a.bounding_box,
     b.bounding_box
-  ) >= 0.75;
+  );
 
 }
 
@@ -237,4 +271,62 @@ export function combineOCRFindings(
 
   return combined;
 
+}
+
+export function consolidateOCRFindings(
+  findings: readonly PrivacyFinding[]
+): PrivacyFinding[] {
+  const consolidated: PrivacyFinding[] = [];
+  const anchors: PrivacyFinding[] = [];
+  const members: PrivacyFinding[][] = [];
+
+  for (const incoming of findings) {
+    let bestIndex = -1;
+    let bestOverlap = 0;
+
+    if (incoming.source === "ocr" && isValidBox(incoming.bounding_box)) {
+      for (let index = 0; index < anchors.length; index++) {
+        const anchor = anchors[index];
+        const group = members[index];
+
+        if (!anchor || !group || !anchor.bounding_box) continue;
+        if (anchor.display_value !== incoming.display_value) continue;
+        if (!areOverlappingFindings(anchor, incoming)) continue;
+        if (!group.every(member => areOverlappingFindings(member, incoming))) continue;
+
+        const overlap = calculateFindingIoU(anchor.bounding_box, incoming.bounding_box);
+
+        if (overlap > bestOverlap) {
+          bestOverlap = overlap;
+          bestIndex = index;
+        }
+      }
+    }
+
+    const existing = consolidated[bestIndex];
+    const group = members[bestIndex];
+
+    if (!existing || !group || !existing.bounding_box || !incoming.bounding_box) {
+      consolidated.push(cloneFinding(incoming));
+      anchors.push(cloneFinding(incoming));
+      members.push([cloneFinding(incoming)]);
+      continue;
+    }
+
+    const preferred = incoming.confidence > existing.confidence ? incoming : existing;
+
+    consolidated[bestIndex] = {
+      ...preferred,
+      finding_id: existing.finding_id,
+      bounding_box: mergeBoxes(existing.bounding_box, incoming.bounding_box),
+      recommended_actions: [...new Set([
+        ...existing.recommended_actions,
+        ...incoming.recommended_actions
+      ])]
+    };
+
+    group.push(cloneFinding(incoming));
+  }
+
+  return consolidated;
 }

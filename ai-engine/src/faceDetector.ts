@@ -8,9 +8,12 @@ import type {
   BoundingBox
 } from "./types";
 
+import { verifyFaceCandidate } from "./faceVerification";
+
 export interface FaceDetectorConfig {
   wasmPath: string;
   modelPath: string;
+  diagnostics?: boolean;
 }
 
 let detectorPromise: Promise<FaceDetector> | null = null;
@@ -98,22 +101,45 @@ export async function detectFaces(
       ? Math.max(0, Math.min(1, score))
       : 0;
 
+    const verification = verifyFaceCandidate(
+      boundingBox,
+      detection.keypoints,
+      confidence,
+      width,
+      height
+    );
+
+    if (config.diagnostics === true) {
+      console.debug("[MosaicVision Face Verification]", {
+        confidence,
+        status: verification.status,
+        reasons: verification.reasons
+      });
+    }
+
+    const supportedFace = verification.status === "supported";
+    const faceLabel = supportedFace
+      ? "[Face detected]"
+      : verification.status === "uncertain"
+        ? "[Possible face]"
+        : "[Unverified face candidate]";
+
     findings.push({
       finding_id: crypto.randomUUID(),
       content_id: contentId,
       category: "face",
-      display_value: "[Face detected]",
+      display_value: faceLabel,
       confidence,
       severity: "moderate",
       source: "computer_vision",
       bounding_box: boundingBox,
       explanation:
-        "A human face was detected. Review whether sharing it could expose someone's identity or privacy.",
-      recommended_actions: [
-        "blur",
-        "mask",
-        "review_manually"
-      ]
+        supportedFace
+          ? "A face candidate has supported geometry. Review whether sharing it could expose personal privacy."
+          : "An uncertain or unverified face candidate was detected. Review the region manually before applying protection.",
+      recommended_actions: supportedFace
+        ? ["blur", "mask", "review_manually"]
+        : ["review_manually"]
     });
   }
 

@@ -60,6 +60,7 @@ export interface ImageAnalysisInput {
   image: OCRImage;
   dimensions: ImageDimensions;
   caption?: string;
+  metadataMode?: "original_image" | "video_frame";
   traditionalOCR?: {
     canvas: HTMLCanvasElement;
     profile?: ScanProfileName;
@@ -198,7 +199,11 @@ export async function analyzeImage(
 
   try {
 
-    if (
+    if (input.metadataMode === "video_frame") {
+
+      // Original video metadata is handled separately.
+
+    } else if (
       input.image instanceof Blob ||
       input.image instanceof Uint8Array
     ) {
