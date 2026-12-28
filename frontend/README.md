@@ -1,22 +1,32 @@
-# MosaicShield - Frontend
+# React + TypeScript + Vite
 
-Developer: Tanjoli
+This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
-## Responsibilities
-- Website design and development
-- User-friendly and responsive interface
-- Wispr Flow-inspired floating privacy assistant
-- Photo, video and text upload interface
-- Privacy warnings and consequence visualization
-- One-click AI protection interface
-- Before-and-after image comparison
-- Interactive privacy knowledge graph
-- User preferences and privacy settings
-- Frontend testing and backend integration
+Currently, two official plugins are available:
 
-## Technologies
-- React
-- TypeScript
-- Tailwind CSS
-- Canvas API
-- React Flow
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+
+## React Compiler
+
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+
+## Expanding the Oxlint configuration
+
+If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+
+```json
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc"],
+  "options": {
+    "typeAware": true
+  },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+  }
+}
+```
+
+See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
